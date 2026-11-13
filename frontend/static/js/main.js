@@ -1,15 +1,18 @@
+// SMART Q frontend
+// Connected to Flask backend
 
-// SMART Q frontend demonstration
-// This localStorage authentication is temporary.
-// Renuka will replace it with backend authentication.
+const API_BASE_URL = "http://127.0.0.1:5000/api";
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    // Registration
+    // =========================
+    // REGISTRATION
+    // =========================
+
     const registerForm = document.getElementById("registerForm");
 
     if (registerForm) {
-        registerForm.addEventListener("submit", function (event) {
+        registerForm.addEventListener("submit", async function (event) {
             event.preventDefault();
 
             const user = {
@@ -19,61 +22,124 @@ document.addEventListener("DOMContentLoaded", function () {
                 password: document.getElementById("regPassword").value
             };
 
-            const users = JSON.parse(localStorage.getItem("smartqUsers") || "[]");
+            const message = document.getElementById("registerMessage");
 
-            if (users.some(item => item.email === user.email)) {
-                document.getElementById("registerMessage").textContent =
-                    "This email is already registered.";
-                return;
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/register`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify(user)
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.textContent =
+                        data.error || "Registration failed.";
+                    return;
+                }
+
+                message.textContent =
+                    "Registration successful! Redirecting to login...";
+
+                setTimeout(() => {
+                    window.location.href = "login.html";
+                }, 1200);
+
+            } catch (error) {
+                console.error("Registration error:", error);
+
+                message.textContent =
+                    "Cannot connect to SMART Q backend.";
             }
-
-            users.push(user);
-            localStorage.setItem("smartqUsers", JSON.stringify(users));
-
-            document.getElementById("registerMessage").textContent =
-                "Registration successful! Redirecting to login...";
-
-            setTimeout(() => {
-                window.location.href = "login.html";
-            }, 1200);
         });
     }
 
-    // Login
+
+    // =========================
+    // LOGIN
+    // =========================
+
     const loginForm = document.getElementById("loginForm");
 
     if (loginForm) {
-        loginForm.addEventListener("submit", function (event) {
+        loginForm.addEventListener("submit", async function (event) {
             event.preventDefault();
 
-            const email = document.getElementById("email").value.trim().toLowerCase();
-            const password = document.getElementById("password").value;
+            const email = document
+                .getElementById("email")
+                .value
+                .trim()
+                .toLowerCase();
 
-            const users = JSON.parse(localStorage.getItem("smartqUsers") || "[]");
+            const password =
+                document.getElementById("password").value;
 
-            const matchedUser = users.find(user =>
-                user.email === email && user.password === password
-            );
+            const message =
+                document.getElementById("loginMessage");
 
-            if (!matchedUser) {
-                document.getElementById("loginMessage").textContent =
-                    "Invalid email or password. Please register first.";
-                return;
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/login`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            email: email,
+                            password: password
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.textContent =
+                        data.error || "Invalid login.";
+                    return;
+                }
+
+                // Store backend user information.
+                // This is only for keeping the logged-in user
+                // available between frontend pages.
+                localStorage.setItem(
+                    "smartqCurrentUser",
+                    JSON.stringify({
+                        user_id: data.user_id,
+                        name: data.name,
+                        email: data.email,
+                        phone: data.phone
+                    })
+                );
+
+                window.location.href = "dashboard.html";
+
+            } catch (error) {
+                console.error("Login error:", error);
+
+                message.textContent =
+                    "Cannot connect to SMART Q backend.";
             }
-
-            localStorage.setItem("smartqCurrentUser", JSON.stringify({
-                name: matchedUser.name,
-                email: matchedUser.email
-            }));
-
-            window.location.href = "dashboard.html";
         });
     }
 
-    // Dashboard
-    const welcomeMessage = document.getElementById("welcomeMessage");
+
+    // =========================
+    // DASHBOARD
+    // =========================
+
+    const welcomeMessage =
+        document.getElementById("welcomeMessage");
 
     if (welcomeMessage) {
+
         const currentUser = JSON.parse(
             localStorage.getItem("smartqCurrentUser") || "null"
         );
@@ -83,41 +149,68 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        welcomeMessage.textContent = "Welcome, " + currentUser.name + "!";
+        welcomeMessage.textContent =
+            "Welcome, " + currentUser.name + "!";
 
         const token = JSON.parse(
             localStorage.getItem("smartqToken") || "null"
         );
 
         if (token) {
-            document.getElementById("tokenNumber").textContent = token.number;
-            document.getElementById("serviceName").textContent = token.service;
-            document.getElementById("peopleAhead").textContent = token.peopleAhead;
-            document.getElementById("waitTime").textContent = token.waitTime + " min";
+            document.getElementById("tokenNumber").textContent =
+                token.number;
+
+            document.getElementById("serviceName").textContent =
+                token.service;
+
+            document.getElementById("peopleAhead").textContent =
+                token.peopleAhead;
+
+            document.getElementById("waitTime").textContent =
+                token.waitTime + " min";
+
             document.getElementById("visitLocation").textContent =
                 "Location: " + token.location;
+
             document.getElementById("visitDateDisplay").textContent =
                 "Visit date: " + token.visitDate;
+
             document.getElementById("queueStatus").textContent =
                 "Your token has been booked. Waiting for your turn.";
+
             document.getElementById("readyButton").disabled = false;
         }
 
-        // Demo readiness interaction only
-        const readyButton = document.getElementById("readyButton");
 
-        readyButton.addEventListener("click", function () {
-            document.getElementById("dashboardMessage").textContent =
-                "You confirmed that you are ready. In the full system, the backend will manage your response timer.";
-        });
+        // =========================
+        // READY BUTTON
+        // =========================
+
+        const readyButton =
+            document.getElementById("readyButton");
+
+        if (readyButton) {
+            readyButton.addEventListener("click", function () {
+
+                document.getElementById("dashboardMessage").textContent =
+                    "You confirmed that you are ready.";
+            });
+        }
     }
 
-    // Logout
-    const logoutButton = document.getElementById("logoutButton");
+
+    // =========================
+    // LOGOUT
+    // =========================
+
+    const logoutButton =
+        document.getElementById("logoutButton");
 
     if (logoutButton) {
         logoutButton.addEventListener("click", function () {
+
             localStorage.removeItem("smartqCurrentUser");
+
             window.location.href = "index.html";
         });
     }
