@@ -71,3 +71,31 @@ def serve_next():
         "message": "Token is now being served",
         "token": token
     }), 200
+
+    
+@token_bp.route("/ready/<token_number>", methods=["POST"])
+def ready_confirmation(token_number):
+
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
+
+    if not token:
+        return jsonify({
+            "error": "Token not found"
+        }), 404
+
+    if token.status != "SERVING":
+        return jsonify({
+            "error": "Token is not currently being served"
+        }), 400
+
+    token.status = "READY"
+
+    db.session.commit()
+
+    return jsonify({
+        "message": "Ready confirmation received",
+        "token_number": token.token_number,
+        "status": token.status
+    }), 200
