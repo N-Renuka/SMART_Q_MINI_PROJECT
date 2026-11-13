@@ -1,8 +1,8 @@
 from flask import Blueprint, request, jsonify
+from datetime import datetime, timedelta
 from database import db
 from models import Token
-from services.queue_service import get_queue, serve_next_token
-
+from services.queue_service import get_queue, serve_next_token, remove_expired_tokens
 token_bp = Blueprint("token", __name__)
 
 
@@ -50,6 +50,8 @@ def book_token():
 @token_bp.route("/queue", methods=["GET"])
 def queue():
 
+    remove_expired_tokens()
+
     queue_data = get_queue()
 
     return jsonify({
@@ -72,7 +74,7 @@ def serve_next():
         "token": token
     }), 200
 
-    
+
 @token_bp.route("/ready/<token_number>", methods=["POST"])
 def ready_confirmation(token_number):
 
@@ -91,6 +93,7 @@ def ready_confirmation(token_number):
         }), 400
 
     token.status = "READY"
+    token.ready_deadline = datetime.now() + timedelta(minutes=2)
 
     db.session.commit()
 

@@ -1,6 +1,6 @@
 from models import Token
 from database import db
-
+from datetime import datetime, timedelta
 
 # Average time required to serve one token
 AVERAGE_SERVICE_TIME = 5
@@ -45,3 +45,20 @@ def serve_next_token():
         "service": token.service,
         "status": token.status
     }
+
+def remove_expired_tokens():
+    tokens = Token.query.filter_by(
+        status="READY"
+    ).all()
+
+    removed_count = 0
+
+    for token in tokens:
+
+        if token.ready_deadline and datetime.now() >= token.ready_deadline:
+            token.status = "REMOVED"
+            removed_count += 1
+
+    db.session.commit()
+
+    return removed_count
