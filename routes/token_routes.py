@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from database import db
 from models import Token
 from services.queue_service import get_queue, serve_next_token, remove_expired_tokens
+
 token_bp = Blueprint("token", __name__)
 
 
@@ -101,4 +102,38 @@ def ready_confirmation(token_number):
         "message": "Ready confirmation received",
         "token_number": token.token_number,
         "status": token.status
+    }), 200
+
+
+@token_bp.route("/notification/<token_number>", methods=["GET"])
+def notification(token_number):
+
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
+
+    if not token:
+        return jsonify({
+            "error": "Token not found"
+        }), 404
+
+    if token.status == "WAITING":
+        message = f"Your token {token.token_number} is waiting in the queue."
+
+    elif token.status == "SERVING":
+        message = f"Your token {token.token_number} is now being served."
+
+    elif token.status == "READY":
+        message = f"Your token {token.token_number} is ready. Please proceed."
+
+    elif token.status == "REMOVED":
+        message = f"Your token {token.token_number} was removed because the response time expired."
+
+    else:
+        message = f"Your token {token.token_number} has status {token.status}."
+
+    return jsonify({
+        "token_number": token.token_number,
+        "status": token.status,
+        "notification": message
     }), 200
