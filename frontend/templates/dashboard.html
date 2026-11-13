@@ -48,21 +48,39 @@
         </article>
     </section>
 
-    <section class="status-card">
-        <h2>Queue Status</h2>
-        <p id="queueStatus">No token has been booked yet.</p>
-        <p id="visitLocation"></p>
-        <p id="visitDateDisplay"></p>
 
-        <div class="dashboard-actions">
-            <button class="btn secondary" id="notifyButton">Enable Notifications</button>
-            <button class="btn secondary" id="voiceButton">Enable Voice Alerts</button>
-            <button class="btn primary" id="readyButton" disabled>I'm Ready</button>
-        </div>
+<section class="status-card">
+    <h2>Queue Status</h2>
 
-        <p class="form-message" id="dashboardMessage"></p>
-        <p class="small-note">This is a frontend demonstration. Real queue updates, emergency authorization and readiness timers will be connected to the backend.</p>
-    </section>
+    <p id="queueStatus">Waiting for your turn...</p>
+
+    <div class="ready-panel">
+        <h3 id="readyTitle">Your turn has not arrived yet</h3>
+
+        <p id="readyDescription">
+            You will receive a notification before your turn.
+        </p>
+
+        <div id="countdown" class="countdown">02:00</div>
+
+        <button id="readyButton"
+                class="btn primary full-width"
+                disabled>
+            I'm Ready
+        </button>
+    </div>
+
+    <p id="dashboardMessage" class="form-message"></p>
+
+    <button class="btn secondary" id="notifyButton">
+        Enable Notifications
+    </button>
+
+    <button class="btn secondary" id="voiceButton">
+        Enable Voice Alerts
+    </button>
+</section>
+
 </main>
 
 <script src="static/js/notifications.js"></script>
