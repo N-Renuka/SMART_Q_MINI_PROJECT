@@ -1,82 +1,54 @@
 
-let smartQVoiceEnabled = false;
-
-function speakSmartQ(message) {
-    if (!smartQVoiceEnabled) return;
-
-    if (!("speechSynthesis" in window)) return;
-
-    window.speechSynthesis.cancel();
-
-    const speech = new SpeechSynthesisUtterance(message);
-    speech.lang = "en-IN";
-    speech.rate = 0.9;
-
-    window.speechSynthesis.speak(speech);
-}
-
-async function enableSmartQNotifications() {
-    const message = document.getElementById("notificationMessage");
-
-    if (!("Notification" in window)) {
-        message.textContent =
-            "Your browser does not support notifications.";
-        return;
-    }
-
-    try {
-        const permission = await Notification.requestPermission();
-
-        if (permission === "granted") {
-            message.textContent = "Browser notifications enabled!";
-        } else {
-            message.textContent =
-                "Please allow notifications in your browser settings.";
-        }
-    } catch (error) {
-        message.textContent = "Unable to enable notifications.";
-        console.error(error);
-    }
-}
-
-function enableSmartQVoice() {
-    if (!("speechSynthesis" in window)) {
-        document.getElementById("notificationMessage").textContent =
-            "Your browser does not support voice assistance.";
-        return;
-    }
-
-    smartQVoiceEnabled = true;
-
-    document.getElementById("notificationMessage").textContent =
-        "Voice assistance enabled successfully!";
-
-    speakSmartQ(
-        "Welcome to Smart Queue. Voice assistance is now enabled."
-    );
-}
-
-function sendSmartQNotification(title, message) {
-    if (
-        "Notification" in window &&
-        Notification.permission === "granted"
-    ) {
-        try {
-            new Notification(title, {
-                body: message
-            });
-        } catch (error) {
-            console.error("Notification error:", error);
-        }
-    }
-
-    speakSmartQ(message);
-}
-
 document.addEventListener("DOMContentLoaded", function () {
-    document.getElementById("notifyButton")
-        .addEventListener("click", enableSmartQNotifications);
 
-    document.getElementById("voiceButton")
-        .addEventListener("click", enableSmartQVoice);
+    const notifyButton = document.getElementById("notifyButton");
+    const voiceButton = document.getElementById("voiceButton");
+
+    // Browser notification permission
+    if (notifyButton) {
+        notifyButton.addEventListener("click", async function () {
+
+            if (!("Notification" in window)) {
+                alert("Your browser does not support notifications.");
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+
+            if (permission === "granted") {
+                new Notification("SMART Q", {
+                    body: "Notifications enabled successfully!"
+                });
+
+                document.getElementById("dashboardMessage").textContent =
+                    "Browser notifications enabled.";
+            } else {
+                document.getElementById("dashboardMessage").textContent =
+                    "Notification permission was not granted.";
+            }
+        });
+    }
+
+    // Voice notification
+    if (voiceButton) {
+        voiceButton.addEventListener("click", function () {
+
+            if (!("speechSynthesis" in window)) {
+                alert("Voice notifications are not supported in this browser.");
+                return;
+            }
+
+            const message = new SpeechSynthesisUtterance(
+                "Welcome to Smart Queue. Your queue information is available on your dashboard."
+            );
+
+            message.lang = "en-IN";
+            message.rate = 0.9;
+
+            window.speechSynthesis.speak(message);
+
+            document.getElementById("dashboardMessage").textContent =
+                "Voice notification played.";
+        });
+    }
 });
