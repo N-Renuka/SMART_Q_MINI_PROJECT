@@ -1,324 +1,303 @@
 
-const API_BASE = "http://127.0.0.1:5000";
+document.addEventListener("DOMContentLoaded", function () {
 
-const serviceData = {
-    Bank: {
-        "Deposits": {
-            "Cash Deposit": 5,
-            "Cheque Deposit": 10,
-            "Fixed Deposit": 15
+    const industry = document.getElementById("industry");
+    const category = document.getElementById("category");
+    const specificService = document.getElementById("specificService");
+
+    const categorySection = document.getElementById("categorySection");
+    const serviceSection = document.getElementById("serviceSection");
+    const detailsSection = document.getElementById("detailsSection");
+
+    const outpassSection = document.getElementById("outpassSection");
+    const addressSection = document.getElementById("addressSection");
+    const emergencySection = document.getElementById("emergencySection");
+
+    const bookingForm = document.getElementById("bookingForm");
+
+    const serviceData = {
+
+        Bank: {
+            "Deposits": [
+                "Cash Deposit",
+                "Cheque Deposit",
+                "Fixed Deposit"
+            ],
+            "Withdrawals": [
+                "Cash Withdrawal",
+                "Cheque Withdrawal"
+            ],
+            "Account Services": [
+                "New Account Opening",
+                "Account Details Update",
+                "Account Closure"
+            ],
+            "Card Services": [
+                "Debit Card",
+                "Credit Card",
+                "Card Replacement"
+            ],
+            "Loan Services": [
+                "Personal Loan",
+                "Education Loan",
+                "Home Loan"
+            ],
+            "Other Services": [
+                "Passbook Update",
+                "Bank Statement",
+                "KYC Update"
+            ]
         },
-        "Withdrawals": {
-            "Cash Withdrawal": 5,
-            "Cheque Withdrawal": 10
+
+        Hospital: {
+            "Fever & Infection Blood Tests": [
+                "Complete Blood Count (CBC)",
+                "Typhoid Test - Widal",
+                "Typhidot Test",
+                "Dengue NS1 Antigen",
+                "Dengue Antibodies",
+                "Malaria Smear",
+                "Malaria Rapid Antigen",
+                "CRP Test",
+                "ESR Test"
+            ],
+
+            "Stomach & Digestive Tests": [
+                "Stool Routine",
+                "Stool Culture",
+                "Liver Function Test (LFT)",
+                "Amylase Test",
+                "Lipase Test"
+            ],
+
+            "Hydration & Kidney Checks": [
+                "Serum Electrolytes",
+                "Kidney Function Test (KFT)"
+            ],
+
+            "Other Hospital Services": [
+                "Doctor Consultation",
+                "General Health Checkup",
+                "Follow-up Consultation"
+            ]
         },
-        "Account Services": {
-            "New Account Opening": 20,
-            "Account Details Update": 10,
-            "Account Closure": 15
+
+        Government: {
+            "Identity Documents": [
+                "Aadhaar Update",
+                "PAN Card Services"
+            ],
+            "Certificates": [
+                "Income Certificate",
+                "Caste Certificate",
+                "Residence Certificate",
+                "Birth Certificate",
+                "Death Certificate"
+            ],
+            "Revenue Services": [
+                "Land Records",
+                "Property Services"
+            ],
+            "Transport Services": [
+                "Driving Licence",
+                "Vehicle Registration"
+            ],
+            "Other Services": [
+                "Application Submission",
+                "Document Verification"
+            ]
         },
-        "Card Services": {
-            "Debit Card": 10,
-            "Credit Card": 10,
-            "Card Replacement": 10
-        },
-        "Loan Services": {
-            "Personal Loan": 20,
-            "Education Loan": 20,
-            "Home Loan": 30
-        },
-        "Other Services": {
-            "Passbook Update": 5,
-            "Bank Statement": 5,
-            "KYC Update": 10
+
+        Outpass: {
+            "Holiday Outpass": [
+                "Weekend Holiday",
+                "Semester Break",
+                "Festival Holiday"
+            ],
+            "Personal Outpass": [
+                "Personal Work",
+                "Shopping",
+                "Bank Work"
+            ],
+            "Medical Outpass": [
+                "Hospital Visit",
+                "Medical Emergency"
+            ],
+            "Family Outpass": [
+                "Family Function",
+                "Family Emergency"
+            ],
+            "Other Outpass": [
+                "Other Approved Work"
+            ]
         }
-    },
-
-    Hospital: {
-        "Fever and Infection Tests": {
-            "CBC": 5,
-            "Typhoid Widal / Typhidot": 10,
-            "Dengue NS1": 10,
-            "Malaria Test": 10,
-            "CRP": 5,
-            "ESR": 5
-        },
-        "Stomach and Digestive Tests": {
-            "Stool Routine": 10,
-            "Stool Culture": 10,
-            "LFT": 10,
-            "Amylase": 10,
-            "Lipase": 10
-        },
-        "Kidney and Hydration Tests": {
-            "Serum Electrolytes": 10,
-            "KFT": 10
-        },
-        "Other Services": {
-            "Doctor Consultation": 15,
-            "General Health Checkup": 20,
-            "Follow-up": 10
-        }
-    },
-
-    Government: {
-        "Identity Services": {
-            "Aadhaar Update": 15,
-            "PAN Services": 10
-        },
-        "Certificates": {
-            "Income Certificate": 10,
-            "Caste Certificate": 10,
-            "Residence Certificate": 10,
-            "Birth Certificate": 10,
-            "Death Certificate": 10
-        },
-        "Revenue Services": {
-            "Land Records": 15,
-            "Property Services": 20
-        },
-        "Transport Services": {
-            "Driving Licence": 20,
-            "Vehicle Registration": 20
-        },
-        "Other Services": {
-            "Application Submission": 10,
-            "Document Verification": 10
-        }
-    },
-
-    Outpass: {
-        "Holiday Outpass": {
-            "Weekend Outpass": 5,
-            "Semester Break Outpass": 5,
-            "Festival Outpass": 5
-        },
-        "Personal Outpass": {
-            "Personal Work Outpass": 5,
-            "Shopping Outpass": 5,
-            "Bank Work Outpass": 5
-        },
-        "Medical Outpass": {
-            "Hospital Visit Outpass": 5,
-            "Medical Emergency Outpass": 5
-        },
-        "Family Outpass": {
-            "Family Function Outpass": 5,
-            "Family Emergency Outpass": 5
-        }
-    }
-};
-
-const industry = document.getElementById("industry");
-const category = document.getElementById("category");
-const service = document.getElementById("service");
-const categorySection = document.getElementById("categorySection");
-const serviceSection = document.getElementById("serviceSection");
-const centerSection = document.getElementById("centerSection");
-const dateSection = document.getElementById("dateSection");
-const addressSection = document.getElementById("addressSection");
-const emergencySection = document.getElementById("emergencySection");
-const outpassSection = document.getElementById("outpassSection");
-const serviceDuration = document.getElementById("serviceDuration");
-const bookingMessage = document.getElementById("bookingMessage");
-const bookButton = document.getElementById("bookButton");
-
-const today = new Date();
-const localToday = new Date(
-    today.getTime() - today.getTimezoneOffset() * 60000
-).toISOString().split("T")[0];
-
-document.getElementById("preferredDate").min = localToday;
-
-function resetSelect(selectElement, placeholder) {
-    selectElement.innerHTML = "";
-
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = placeholder;
-
-    selectElement.appendChild(option);
-}
-
-industry.addEventListener("change", function () {
-    resetSelect(category, "Choose Category");
-    resetSelect(service, "Choose Service");
-
-    categorySection.hidden = !industry.value;
-    serviceSection.hidden = true;
-    centerSection.hidden = true;
-    dateSection.hidden = true;
-    addressSection.hidden = true;
-    emergencySection.hidden = true;
-    outpassSection.hidden = true;
-
-    serviceDuration.textContent = "";
-
-    if (!industry.value) return;
-
-    Object.keys(serviceData[industry.value]).forEach(categoryName => {
-        const option = document.createElement("option");
-        option.value = categoryName;
-        option.textContent = categoryName;
-        category.appendChild(option);
-    });
-
-    if (industry.value === "Outpass") {
-        outpassSection.hidden = false;
-        document.getElementById("destination").required = true;
-        document.getElementById("departureDate").required = true;
-        document.getElementById("returnDate").required = true;
-        document.getElementById("reason").required = true;
-    } else {
-        addressSection.hidden = false;
-        emergencySection.hidden = false;
-
-        document.getElementById("destination").required = false;
-        document.getElementById("departureDate").required = false;
-        document.getElementById("returnDate").required = false;
-        document.getElementById("reason").required = false;
-    }
-});
-
-category.addEventListener("change", function () {
-    resetSelect(service, "Choose Service");
-
-    serviceSection.hidden = !category.value;
-    centerSection.hidden = true;
-    dateSection.hidden = true;
-    serviceDuration.textContent = "";
-
-    if (!category.value) return;
-
-    const services = serviceData[industry.value][category.value];
-
-    Object.keys(services).forEach(serviceName => {
-        const option = document.createElement("option");
-        option.value = serviceName;
-        option.textContent = serviceName;
-        service.appendChild(option);
-    });
-});
-
-service.addEventListener("change", function () {
-    const duration = serviceData[industry.value][category.value][service.value];
-
-    if (!service.value) {
-        serviceDuration.textContent = "";
-        centerSection.hidden = true;
-        dateSection.hidden = true;
-        return;
-    }
-
-    serviceDuration.textContent =
-        `Estimated service duration: ${duration} minutes`;
-
-    centerSection.hidden = false;
-    dateSection.hidden = false;
-});
-
-document.getElementById("bookingForm").addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    if (!industry.value || !category.value || !service.value) {
-        bookingMessage.textContent =
-            "Please select your industry, category and service.";
-        return;
-    }
-
-    const duration =
-        serviceData[industry.value][category.value][service.value];
-
-    const isOutpass = industry.value === "Outpass";
-
-    const booking = {
-        industry: industry.value,
-        category: category.value,
-        service: service.value,
-        service_duration_minutes: duration,
-        center: document.getElementById("center").value.trim(),
-        preferred_date: document.getElementById("preferredDate").value,
-        starting_address: isOutpass
-            ? ""
-            : document.getElementById("startingAddress").value.trim(),
-        emergency: isOutpass
-            ? false
-            : document.getElementById("emergency").checked,
-        destination: isOutpass
-            ? document.getElementById("destination").value.trim()
-            : "",
-        departure_datetime: isOutpass
-            ? document.getElementById("departureDate").value
-            : "",
-        return_datetime: isOutpass
-            ? document.getElementById("returnDate").value
-            : "",
-        reason: isOutpass
-            ? document.getElementById("reason").value.trim()
-            : ""
     };
 
-    if (isOutpass) {
-        const departure = new Date(booking.departure_datetime);
-        const returning = new Date(booking.return_datetime);
+    // Set today's date as the minimum visit date.
+    const visitDate = document.getElementById("visitDate");
 
-        if (
-            !booking.departure_datetime ||
-            !booking.return_datetime ||
-            returning <= departure
-        ) {
-            bookingMessage.textContent =
-                "Return date and time must be after departure.";
+    const today = new Date();
+    const localToday = new Date(
+        today.getTime() - today.getTimezoneOffset() * 60000
+    ).toISOString().split("T")[0];
+
+    visitDate.min = localToday;
+
+    // STEP 1: Select industry.
+    industry.addEventListener("change", function () {
+
+        category.innerHTML = '<option value="">Select category</option>';
+        specificService.innerHTML = '<option value="">Select service</option>';
+
+        serviceSection.hidden = true;
+        detailsSection.hidden = true;
+
+        const selectedIndustry = industry.value;
+
+        if (!selectedIndustry) {
+            categorySection.hidden = true;
             return;
         }
-    }
 
-    bookButton.disabled = true;
-    bookButton.textContent = "Booking...";
+        const categories = serviceData[selectedIndustry];
 
-    try {
-        const response = await fetch(`${API_BASE}/api/tokens`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(booking)
+        Object.keys(categories).forEach(function (name) {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            category.appendChild(option);
         });
 
-        const data = await response.json();
+        categorySection.hidden = false;
 
-        if (!response.ok) {
-            throw new Error(data.message || "Token booking failed.");
+        // Show outpass-specific fields only for outpass.
+        const isOutpass = selectedIndustry === "Outpass";
+
+        outpassSection.hidden = !isOutpass;
+        addressSection.hidden = isOutpass;
+        emergencySection.hidden = isOutpass;
+
+        document.getElementById("startingAddress").required = !isOutpass;
+
+        document.getElementById("destination").required = isOutpass;
+        document.getElementById("departureTime").required = isOutpass;
+        document.getElementById("returnTime").required = isOutpass;
+        document.getElementById("outpassReason").required = isOutpass;
+    });
+
+    // STEP 2: Select category.
+    category.addEventListener("change", function () {
+
+        specificService.innerHTML = '<option value="">Select service</option>';
+        detailsSection.hidden = true;
+
+        if (!category.value) {
+            serviceSection.hidden = true;
+            return;
         }
 
-        if (!data.token_id) {
-            throw new Error("The server did not return a token ID.");
-        }
+        const selectedIndustry = industry.value;
+        const selectedCategory = category.value;
 
-        const savedBooking = {
-            ...booking,
-            token_id: data.token_id,
-            token_number: data.token_number,
-            status: data.status || "WAITING"
-        };
+        const services = serviceData[selectedIndustry][selectedCategory];
 
-        localStorage.setItem(
-            "smartQBooking",
-            JSON.stringify(savedBooking)
+        services.forEach(function (service) {
+            const option = document.createElement("option");
+            option.value = service;
+            option.textContent = service;
+            specificService.appendChild(option);
+        });
+
+        serviceSection.hidden = false;
+    });
+
+    // STEP 3: Select specific service.
+    specificService.addEventListener("change", function () {
+
+        detailsSection.hidden = !specificService.value;
+    });
+
+    // STEP 4: Submit booking.
+    bookingForm.addEventListener("submit", function (event) {
+
+        event.preventDefault();
+
+        const currentUser = JSON.parse(
+            localStorage.getItem("smartqCurrentUser") || "null"
         );
 
-        window.location.href = "dashboard.html";
+        if (!currentUser) {
+            alert("Please login before booking your token.");
+            window.location.href = "login.html";
+            return;
+        }
 
-    } catch (error) {
-        console.error("Booking error:", error);
+        const isOutpass = industry.value === "Outpass";
 
-        bookingMessage.textContent =
-            error.message === "Failed to fetch"
-                ? "Cannot connect to SMART Q server. Please check whether the backend is running."
-                : error.message;
+        const booking = {
+            industry: industry.value,
+            category: category.value,
+            service: specificService.value,
+            location: document.getElementById("location").value.trim(),
+            visitDate: visitDate.value,
+            emergency: document.getElementById("emergency").checked,
+            userEmail: currentUser.email,
+            createdAt: new Date().toISOString()
+        };
 
-    } finally {
-        bookButton.disabled = false;
-        bookButton.textContent = "Book My Token";
-    }
+        if (isOutpass) {
+            const departure = new Date(
+                document.getElementById("departureTime").value
+            );
+
+            const returnDate = new Date(
+                document.getElementById("returnTime").value
+            );
+
+            if (returnDate <= departure) {
+                document.getElementById("bookingMessage").textContent =
+                    "Return date and time must be after departure.";
+                return;
+            }
+
+            booking.destination =
+                document.getElementById("destination").value.trim();
+
+            booking.departureTime =
+                document.getElementById("departureTime").value;
+
+            booking.returnTime =
+                document.getElementById("returnTime").value;
+
+            booking.reason =
+                document.getElementById("outpassReason").value.trim();
+
+        } else {
+            booking.startingAddress =
+                document.getElementById("startingAddress").value.trim();
+        }
+
+        // Temporary frontend demonstration only.
+        // Actual token generation must be performed by Renuka's backend.
+        booking.number = "SQ" + Math.floor(
+            1000 + Math.random() * 9000
+        );
+
+        booking.status = isOutpass
+            ? "Outpass Request Submitted"
+            : "Booked";
+
+        booking.peopleAhead = 4;
+        booking.waitTime = 20;
+
+        localStorage.setItem("smartqToken", JSON.stringify(booking));
+
+        document.getElementById("bookingMessage").textContent =
+            "Your demo booking has been created! Redirecting...";
+
+        setTimeout(function () {
+            window.location.href = "dashboard.html";
+        }, 1200);
+    });
+
 });
