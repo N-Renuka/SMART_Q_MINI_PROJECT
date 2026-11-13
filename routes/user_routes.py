@@ -1,3 +1,4 @@
+
 from flask import Blueprint, request, jsonify
 from database import db
 from models import User
@@ -8,10 +9,10 @@ user_bp = Blueprint("user", __name__)
 @user_bp.route("/register", methods=["POST"])
 def register_user():
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
     name = data.get("name")
-    email = data.get("email")
+    email = (data.get("email") or "").strip().lower()
     phone = data.get("phone")
     password = data.get("password")
     address = data.get("address")
@@ -20,16 +21,14 @@ def register_user():
 
     if not name or not email or not phone or not password:
         return jsonify({
-            "error": "name, email, phone and password are required"
+            "error": "Name, email, phone and password are required"
         }), 400
 
-    existing_user = User.query.filter_by(
-        email=email
-    ).first()
+    existing_user = User.query.filter_by(email=email).first()
 
     if existing_user:
         return jsonify({
-            "error": "User already exists"
+            "error": "This email is already registered. Please login."
         }), 400
 
     user = User(
@@ -50,33 +49,33 @@ def register_user():
         "user_id": user.id,
         "name": user.name,
         "email": user.email,
-        "phone": user.phone,
-        "address": user.address,
-        "latitude": user.latitude,
-        "longitude": user.longitude
+        "phone": user.phone
     }), 201
 
 
 @user_bp.route("/login", methods=["POST"])
 def login_user():
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-    email = data.get("email")
+    email = (data.get("email") or "").strip().lower()
     password = data.get("password")
 
     if not email or not password:
         return jsonify({
-            "error": "email and password are required"
+            "error": "Email and password are required"
         }), 400
 
-    user = User.query.filter_by(
-        email=email
-    ).first()
+    user = User.query.filter_by(email=email).first()
 
-    if not user or user.password != password:
+    if not user:
         return jsonify({
-            "error": "Invalid email or password"
+            "error": "Email is not registered. Please register first."
+        }), 401
+
+    if user.password != password:
+        return jsonify({
+            "error": "Incorrect password. Please try again."
         }), 401
 
     return jsonify({

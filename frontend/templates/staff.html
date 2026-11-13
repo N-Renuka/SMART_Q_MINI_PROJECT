@@ -1,613 +1,156 @@
 
-/* ==========================================
-   SMART Q - CITIZEN DASHBOARD
-========================================== */
-
-const API_BASE = "";
-
-const REFRESH_INTERVAL = 3000;
-
-let currentToken = null;
-let refreshTimer = null;
-let countdownTimer = null;
-let lastStatus = null;
-let lastReminder = null;
-let reminderSettings = [10, 5, 2, 1];
-
-const tokenId = localStorage.getItem("smartq_token_id");
-
-
-// ------------------------------------------
-// GET HTML ELEMENTS
-// ------------------------------------------
-
-function element(id) {
-    return document.getElementById(id);
-}
-
-
-// ------------------------------------------
-// SHOW / HIDE SECTIONS
-// ------------------------------------------
-
-function showNoToken() {
-    element("noTokenSection").hidden = false;
-    element("tokenDashboard").hidden = true;
-}
-
-function showDashboard() {
-    element("noTokenSection").hidden = true;
-    element("tokenDashboard").hidden = false;
-}
-
-
-// ------------------------------------------
-// FORMAT TIME
-// ------------------------------------------
-
-function formatDate(value) {
-    if (!value) return "Not available";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return value;
-    }
-
-    return date.toLocaleString("en-IN", {
-        dateStyle: "medium",
-        timeStyle: "short"
-    });
-}
-
-function formatMinutes(minutes) {
-    if (minutes === null || minutes === undefined) {
-        return "Calculating...";
-    }
-
-    const value = Math.max(0, Math.ceil(Number(minutes)));
-
-    if (value < 60) {
-        return value + " min";
-    }
-
-    const hours = Math.floor(value / 60);
-    const remaining = value % 60;
-
-    return hours + " hr " + remaining + " min";
-}
-
-
-// ------------------------------------------
-// STATUS DISPLAY
-// ------------------------------------------
-
-function updateStatus(status) {
-    const statusElement = element("tokenStatus");
-
-    const messages = {
-        WAITING: "Waiting",
-        CALLED: "Your Turn Called",
-        READY: "Ready",
-        SERVING: "Service in Progress",
-        COMPLETED: "Completed",
-        EXPIRED: "Expired",
-        CANCELLED: "Cancelled"
-    };
-
-    statusElement.textContent =
-        messages[status] || status || "Unknown";
-
-    element("serviceStatus").textContent =
-        messages[status] || status || "Unknown";
-}
-
-
-// ------------------------------------------
-// UPDATE TOKEN DETAILS
-// ------------------------------------------
-
-function updateTokenDetails(token) {
-
-    element("tokenNumber").textContent =
-        token.token_number || "--";
-
-    element("industryName").textContent =
-        token.industry || "--";
-
-    element("categoryName").textContent =
-        token.category || "--";
-
-    element("serviceName").textContent =
-        token.service || "--";
-
-    element("centerName").textContent =
-        token.center || "--";
-
-    element("serviceDuration").textContent =
-        formatMinutes(token.service_duration_minutes);
-
-    element("bookingDate").textContent =
-        formatDate(token.preferred_date);
-
-    element("createdAt").textContent =
-        formatDate(token.created_at);
-
-    element("lastUpdated").textContent =
-        new Date().toLocaleTimeString("en-IN");
-}
-
-
-// ------------------------------------------
-// UPDATE QUEUE DETAILS
-// ------------------------------------------
-
-function updateQueueDetails(token) {
-
-    element("waitingTime").textContent =
-        formatMinutes(token.waiting_time_minutes);
-
-    element("peopleAhead").textContent =
-        token.people_ahead ?? "--";
-
-    element("currentServing").textContent =
-        token.current_serving || "None";
-
-    const ahead = Number(token.people_ahead || 0);
-
-    let progress = 100;
-
-    if (ahead > 0) {
-        progress = Math.max(5, 100 - ahead * 10);
-    }
-
-    if (token.status === "SERVING" ||
-        token.status === "COMPLETED") {
-        progress = 100;
-    }
-
-    element("queueProgressBar").style.width =
-        progress + "%";
-
-    if (token.status === "WAITING") {
-        element("queueMessage").textContent =
-            "Your token is in the queue. Please wait for your turn.";
-    } else if (token.status === "CALLED") {
-        element("queueMessage").textContent =
-            "Your token has been called. Confirm your readiness within 2 minutes.";
-    } else if (token.status === "READY") {
-        element("queueMessage").textContent =
-            "You are ready. Please wait until the current service finishes.";
-    } else if (token.status === "SERVING") {
-        element("queueMessage").textContent =
-            "Your service is currently in progress.";
-    } else if (token.status === "COMPLETED") {
-        element("queueMessage").textContent =
-            "Your service has been completed. Thank you!";
-    } else if (token.status === "EXPIRED") {
-        element("queueMessage").textContent =
-            "Your confirmation time expired. Your token is no longer active.";
-    } else {
-        element("queueMessage").textContent =
-            "Queue information updated.";
-    }
-}
-
-
-// ------------------------------------------
-// READY BUTTON AND COUNTDOWN
-// ------------------------------------------
-
-function stopCountdown() {
-    if (countdownTimer) {
-        clearInterval(countdownTimer);
-        countdownTimer = null;
-    }
-}
-
-function updateReadySection(token) {
-
-    const readySection = element("readySection");
-    const readyButton = element("readyButton");
-    const countdownContainer =
-        element("readyCountdownContainer");
-
-    stopCountdown();
-
-    // Button is disabled by default.
-    readyButton.disabled = true;
-
-    if (token.status === "CALLED") {
-
-        readySection.hidden = false;
-        countdownContainer.hidden = false;
-
-        element("readyMessage").textContent =
-            "Your token has been officially called! Click I'm Ready within 2 minutes.";
-
-        startCountdown(token);
-
-    } else if (token.status === "READY") {
-
-        readySection.hidden = false;
-        countdownContainer.hidden = true;
-
-        element("readyMessage").textContent =
-            "You have confirmed that you are ready. Please wait for your service to begin.";
-
-    } else {
-
-        readySection.hidden = true;
-        countdownContainer.hidden = true;
-    }
-
-    // Only the backend-authorized CALLED status enables the button.
-    if (token.status === "CALLED" &&
-        Number(token.ready_seconds_remaining) > 0) {
-
-        readyButton.disabled = false;
-    }
-}
-
-
-function startCountdown(token) {
-
-    const countdownElement = element("readyCountdown");
-
-    function update() {
-
-        const seconds = Math.max(
-            0,
-            Math.ceil(Number(token.ready_seconds_remaining || 0))
-        );
-
-        const minutes = Math.floor(seconds / 60);
-        const remainingSeconds = seconds % 60;
-
-        countdownElement.textContent =
-            String(minutes).padStart(2, "0") + ":" +
-            String(remainingSeconds).padStart(2, "0");
-
-        if (seconds <= 0) {
-            stopCountdown();
-
-            element("readyButton").disabled = true;
-
-            element("readyMessage").textContent =
-                "Your confirmation time has expired. Please refresh your dashboard.";
-
-            return;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMART Q | Staff Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .staff-container {
+            max-width: 1100px;
+            margin: 40px auto;
+            padding: 20px;
         }
 
-        token.ready_seconds_remaining =
-            Math.max(0, Number(token.ready_seconds_remaining) - 1);
-    }
-
-    update();
-
-    countdownTimer = setInterval(update, 1000);
-}
-
-
-// ------------------------------------------
-// I'M READY BUTTON
-// ------------------------------------------
-
-async function confirmReady() {
-
-    if (!currentToken ||
-        currentToken.status !== "CALLED") {
-        return;
-    }
-
-    const button = element("readyButton");
-
-    button.disabled = true;
-    button.textContent = "Confirming...";
-
-    try {
-
-        const response = await fetch(
-            `${API_BASE}/api/tokens/${tokenId}/ready`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                }
-            }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-
-            alert(
-                result.message ||
-                "Unable to confirm readiness. Your time may have expired."
-            );
-
-            await loadTokenStatus();
-            return;
+        .staff-heading {
+            margin-bottom: 25px;
         }
 
-        await loadTokenStatus();
-
-    } catch (error) {
-
-        console.error("Ready confirmation error:", error);
-
-        alert("Could not connect to the SMART Q server.");
-
-    } finally {
-
-        button.textContent = "I'm Ready";
-    }
-}
-
-
-// ------------------------------------------
-// NOTIFICATION SETTINGS
-// ------------------------------------------
-
-function loadReminderSettings() {
-
-    try {
-        const saved = localStorage.getItem(
-            "smartq_reminder_settings"
-        );
-
-        if (saved) {
-            reminderSettings = JSON.parse(saved);
+        .staff-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px;
         }
 
-    } catch (error) {
-        console.error("Reminder settings error:", error);
-    }
-}
-
-
-function updateNotificationInformation() {
-
-    element("browserNotificationStatus").textContent =
-        ("Notification" in window)
-            ? Notification.permission
-            : "Not supported";
-
-    element("voiceNotificationStatus").textContent =
-        ("speechSynthesis" in window)
-            ? "Available"
-            : "Not supported";
-
-    element("notificationMessage").textContent =
-        "Notifications are checked while this dashboard is open.";
-}
-
-
-// ------------------------------------------
-// APPROACHING TURN REMINDERS
-// ------------------------------------------
-
-function checkApproachingTurn(token) {
-
-    if (token.status !== "WAITING") {
-        return;
-    }
-
-    const waitingMinutes =
-        Number(token.waiting_time_minutes);
-
-    if (!Number.isFinite(waitingMinutes)) {
-        return;
-    }
-
-    const matchingReminder = reminderSettings
-        .map(Number)
-        .sort((a, b) => b - a)
-        .find(minutes =>
-            waitingMinutes <= minutes && minutes > 0
-        );
-
-    if (!matchingReminder) {
-        return;
-    }
-
-    const reminderKey =
-        `${tokenId}_${matchingReminder}`;
-
-    const sentReminders = JSON.parse(
-        localStorage.getItem("smartq_sent_reminders") || "[]"
-    );
-
-    if (sentReminders.includes(reminderKey)) {
-        return;
-    }
-
-    const message =
-        `Your turn is approaching. Estimated waiting time is ${Math.ceil(waitingMinutes)} minutes. Please get ready.`;
-
-    if (window.SmartQNotifications) {
-
-        window.SmartQNotifications.announceUser(
-            "SMART Q - Turn Approaching",
-            message,
-            {
-                browserEnabled: true,
-                voiceEnabled: true
-            }
-        );
-    }
-
-    sentReminders.push(reminderKey);
-
-    localStorage.setItem(
-        "smartq_sent_reminders",
-        JSON.stringify(sentReminders)
-    );
-
-    lastReminder = matchingReminder;
-}
-
-
-// ------------------------------------------
-// STATUS CHANGE ANNOUNCEMENTS
-// ------------------------------------------
-
-function announceStatusChange(token) {
-
-    if (lastStatus === token.status) {
-        return;
-    }
-
-    if (token.status === "CALLED") {
-
-        const message =
-            "Your token has been called. Please click I'm Ready within 2 minutes.";
-
-        if (window.SmartQNotifications) {
-            window.SmartQNotifications.announceUser(
-                "SMART Q - Token Called",
-                message,
-                {
-                    browserEnabled: true,
-                    voiceEnabled: true
-                }
-            );
-        }
-    }
-
-    if (token.status === "SERVING") {
-
-        if (window.SmartQNotifications) {
-            window.SmartQNotifications.announceUser(
-                "SMART Q - Service Started",
-                "Your service has started. Please proceed.",
-                {
-                    browserEnabled: true,
-                    voiceEnabled: true
-                }
-            );
-        }
-    }
-
-    if (token.status === "COMPLETED") {
-
-        if (window.SmartQNotifications) {
-            window.SmartQNotifications.announceUser(
-                "SMART Q - Completed",
-                "Your service has been completed. Thank you.",
-                {
-                    browserEnabled: true,
-                    voiceEnabled: true
-                }
-            );
-        }
-    }
-
-    lastStatus = token.status;
-}
-
-
-// ------------------------------------------
-// FINAL STATUS MESSAGE
-// ------------------------------------------
-
-function updateFinalMessage(token) {
-
-    const finalMessage = element("finalStatusMessage");
-
-    if (token.status === "COMPLETED") {
-        finalMessage.hidden = false;
-        finalMessage.textContent =
-            "Your service is successfully completed. Thank you for using SMART Q!";
-    } else if (token.status === "EXPIRED") {
-        finalMessage.hidden = false;
-        finalMessage.textContent =
-            "Your token expired because readiness was not confirmed within 2 minutes.";
-    } else if (token.status === "CANCELLED") {
-        finalMessage.hidden = false;
-        finalMessage.textContent =
-            "Your token has been cancelled.";
-    } else {
-        finalMessage.hidden = true;
-    }
-}
-
-
-// ------------------------------------------
-// LOAD TOKEN STATUS FROM FLASK
-// ------------------------------------------
-
-async function loadTokenStatus() {
-
-    if (!tokenId) {
-        showNoToken();
-        return;
-    }
-
-    try {
-
-        const response = await fetch(
-            `${API_BASE}/api/tokens/${tokenId}/status`
-        );
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-            showNoToken();
-            return;
+        .staff-card {
+            background: white;
+            padding: 24px;
+            border-radius: 14px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
         }
 
-        const token = result.token || result;
+        .staff-card h2 {
+            margin-bottom: 15px;
+        }
 
-        currentToken = token;
+        .current-token {
+            font-size: 38px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
 
-        showDashboard();
+        .staff-button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 12px;
+        }
 
-        updateTokenDetails(token);
-        updateStatus(token.status);
-        updateQueueDetails(token);
-        updateReadySection(token);
-        updateNotificationInformation();
-        updateFinalMessage(token);
+        .call-button {
+            background: #2563eb;
+            color: white;
+        }
 
-        checkApproachingTurn(token);
-        announceStatusChange(token);
+        .complete-button {
+            background: #16a34a;
+            color: white;
+        }
 
-        element("serviceTime").textContent =
-            formatMinutes(token.service_duration_minutes);
+        .staff-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
 
-    } catch (error) {
+        .queue-item {
+            padding: 14px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
 
-        console.error("Dashboard loading error:", error);
+        .staff-message {
+            margin-top: 15px;
+            font-weight: 600;
+        }
+    </style>
+</head>
 
-        element("queueMessage").textContent =
-            "Unable to connect to the server. Retrying automatically...";
-    }
-}
+<body>
+
+<header class="navbar">
+    <a href="{{ url_for('home') }}" class="logo">
+        SMART <span>Q</span>
+    </a>
+
+    <nav>
+        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('dashboard') }}">Customer Dashboard</a>
+    </nav>
+</header>
+
+<main class="staff-container">
 
 
-// ------------------------------------------
-// INITIALIZE DASHBOARD
-// ------------------------------------------
 
-document.addEventListener("DOMContentLoaded", function () {
+    <div class="staff-grid">
 
-    loadReminderSettings();
+        <section class="staff-card">
+            <h2>Currently Serving</h2>
 
-    if (!tokenId) {
-        showNoToken();
-        return;
-    }
+            <div class="current-token" id="currentToken">
+                No Active Token
+            </div>
 
-    element("readyButton").addEventListener(
-        "click",
-        confirmReady
-    );
+            <p>Service: <strong id="currentService">--</strong></p>
+            <p>Status: <strong id="currentStatus">Waiting</strong></p>
+            <p>Response Time: <strong id="currentCountdown">--:--</strong></p>
 
-    loadTokenStatus();
+            <button
+                class="staff-button call-button"
+                id="callNextButton">
+                Call Next Token
+            </button>
 
-    refreshTimer = setInterval(
-        loadTokenStatus,
-        REFRESH_INTERVAL
-    );
-});
+            <button
+                class="staff-button complete-button"
+                id="completeButton"
+                disabled>
+                Response Completed
+            </button>
+
+            <p class="staff-message" id="staffMessage">
+                Waiting for tokens.
+            </p>
+        </section>
+
+        <section class="staff-card">
+            <h2>Queue Summary</h2>
+
+            <p>Waiting Tokens: <strong id="waitingCount">0</strong></p>
+            <p>Emergency Tokens: <strong id="emergencyCount">0</strong></p>
+            <p>Next Token: <strong id="nextToken">--</strong></p>
+        </section>
+
+    </div>
+
+    <section class="staff-card">
+        <h2>Live Waiting Queue</h2>
+        <div id="queueList">
+            Loading queue...
+        </div>
+    </section>
+
+</main>
+
+<script src="{{ url_for('static', filename='js/staff.js') }}"></script>
+
+</body>
+</html>

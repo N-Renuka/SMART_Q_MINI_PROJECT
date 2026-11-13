@@ -4,56 +4,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Book Token | SMART Q</title>
-    <link rel="stylesheet" href="static/css/style.css">
+    <title>Book Your Token | SMART Q</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
 <header class="navbar">
     <a href="index.html" class="logo">SMART <span>Q</span></a>
     <nav>
-        <a href="index.html">Home</a>
-        <a href="dashboard.html">Dashboard</a>
-        <a href="login.html">Login</a>
+       <a href="{{ url_for('home') }}">Home</a>
+       <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('login') }}">Login</a>
     </nav>
 </header>
 
 <main class="auth-container">
     <form class="auth-card wide-card" id="bookingForm">
-        <p class="eyebrow">DIGITAL QUEUE BOOKING</p>
-        <h2>Book Your Token</h2>
-        <p class="muted">Choose your service and provide your details.</p>
 
-        <label for="service">Select service</label>
-        <select id="service" required>
-            <option value="">Choose a service</option>
-            <option value="Banking">Banking Services</option>
-            <option value="Hospital">Hospital Services</option>
+        <p class="eyebrow">SMART Q SERVICE BOOKING</p>
+        <h2>Book Your Token</h2>
+        <p class="muted">
+            Select your industry and service to join the queue.
+        </p>
+
+        <!-- STEP 1 -->
+        <h3>Step 1: Select Industry</h3>
+
+        <label for="industry">Choose industry</label>
+        <select id="industry" required>
+            <option value="">Select industry</option>
+            <option value="Bank">Bank</option>
+            <option value="Hospital">Hospital</option>
             <option value="Government">Government Services</option>
-            <option value="Education">Educational Services</option>
-            <option value="Other">Other Services</option>
+            <option value="Outpass">College / University Outpass</option>
         </select>
 
-        <label for="location">Service location</label>
-        <input type="text" id="location" placeholder="Enter service center name or address" required>
+        <!-- STEP 2 -->
+        <div id="categorySection" hidden>
+            <h3>Step 2: Select Category</h3>
 
-        <label for="visitDate">Preferred visit date</label>
-        <input type="date" id="visitDate" required>
+            <label for="category">Choose category</label>
+            <select id="category">
+                <option value="">Select category</option>
+            </select>
+        </div>
 
-        <label for="startingAddress">Your starting address</label>
-        <textarea id="startingAddress" rows="3"
-                  placeholder="Enter your current or starting address" required></textarea>
+        <!-- STEP 3 -->
+        <div id="serviceSection" hidden>
+            <h3>Step 3: Select Specific Service</h3>
 
-        <label class="check-label">
-            <input type="checkbox" id="emergency">
-            I am requesting emergency priority (subject to authorization)
-        </label>
+            <label for="specificService">Choose service</label>
+            <select id="specificService">
+                <option value="">Select service</option>
+            </select>
+        </div>
 
-        <button type="submit" class="btn primary full-width">Generate My Token</button>
-        <p class="form-message" id="bookingMessage"></p>
+        <!-- STEP 4 -->
+        <div id="detailsSection" hidden>
+
+            <h3>Step 4: Your Details</h3>
+
+            <label for="location">Service center / institution</label>
+            <input type="text" id="location"
+                   placeholder="Enter bank, hospital or institution name"
+                   required>
+
+            <label for="visitDate">Preferred date</label>
+            <input type="date" id="visitDate" required>
+
+            <div id="addressSection">
+                <label for="startingAddress">Your starting address</label>
+                <textarea id="startingAddress" rows="3"
+                    placeholder="Enter your current location"></textarea>
+            </div>
+
+            <!-- OUTPASS DETAILS -->
+            <div id="outpassSection" hidden>
+
+                <label for="destination">Destination</label>
+                <input type="text" id="destination"
+                       placeholder="Where are you going?">
+
+                <label for="departureTime">Departure date and time</label>
+                <input type="datetime-local" id="departureTime">
+
+                <label for="returnTime">Expected return date and time</label>
+                <input type="datetime-local" id="returnTime">
+
+                <label for="outpassReason">Reason for outpass</label>
+                <textarea id="outpassReason" rows="3"
+                    placeholder="Explain your reason"></textarea>
+            </div>
+
+            <label class="check-label" id="emergencySection">
+                <input type="checkbox" id="emergency">
+                Request emergency priority (subject to authorization)
+            </label>
+
+            <button type="submit" class="btn primary full-width">
+                Generate My Token
+            </button>
+
+            <p id="bookingMessage" class="form-message"></p>
+        </div>
+
     </form>
 </main>
 
-<script src="static/js/booking.js"></script>
+<script src="{{ url_for('static', filename='js/booking.js') }}"></script>
 </body>
 </html>

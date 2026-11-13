@@ -5,15 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | SMART Q</title>
-    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
 <header class="navbar">
-    <a href="index.html" class="logo">SMART <span>Q</span></a>
+    <a href="{{ url_for('home') }}" class="logo">SMART <span>Q</span></a>
     <nav>
-        <a href="index.html">Home</a>
-        <a href="booking.html">Book Token</a>
+        <a href="{{ url_for('home') }}">Home</a>
+<a href="{{ url_for('booking') }}">Book Token</a>
         <button class="link-button" id="logoutButton">Logout</button>
     </nav>
 </header>
@@ -25,7 +25,7 @@
             <h1 id="welcomeMessage">Welcome!</h1>
             <p class="muted">Here is your queue information.</p>
         </div>
-        <a href="booking.html" class="btn primary">Book New Token</a>
+        <a href="{{ url_for('booking') }}" class="btn primary">Book New Token</a>
     </div>
 
     <section class="dashboard-grid">
@@ -38,7 +38,7 @@
         <article class="dashboard-card">
             <p class="muted">People Ahead</p>
             <h2 id="peopleAhead">--</h2>
-            <p>Illustrative demo value</p>
+            <p>Based on your live queue</p>
         </article>
 
         <article class="dashboard-card">
@@ -83,7 +83,7 @@
 
 </main>
 
-<script src="static/js/notifications.js"></script>
-<script src="static/js/main.js"></script>
+<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

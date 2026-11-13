@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     if (!currentUser) {
-        window.location.href = "login.html";
+        window.location.href = "/login";
         return;
     }
 

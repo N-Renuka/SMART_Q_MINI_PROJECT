@@ -5,15 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register | SMART Q</title>
-    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
 <header class="navbar">
     <a href="index.html" class="logo">SMART <span>Q</span></a>
     <nav>
-        <a href="index.html">Home</a>
-        <a href="login.html">Login</a>
+       <a href="{{ url_for('home') }}">Home</a>
+<a href="{{ url_for('login') }}">Login</a>
     </nav>
 </header>
 
@@ -40,10 +40,10 @@
         <button type="submit" class="btn primary full-width">Create Account</button>
 
         <p class="form-message" id="registerMessage"></p>
-        <p class="auth-switch">Already registered? <a href="login.html">Login</a></p>
+        <p class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Login</a></p>
     </form>
 </main>
 
-<script src="static/js/main.js"></script>
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
 </body>
 </html>

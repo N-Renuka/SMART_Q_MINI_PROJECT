@@ -267,19 +267,27 @@ document.addEventListener("DOMContentLoaded", function () {
     bookingForm.addEventListener("submit", async function (event) {
 
         event.preventDefault();
+        const submitButton = bookingForm.querySelector(
+    'button[type="submit"]'
+);
+
+if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Booking...";
+}
 
         const currentUser = JSON.parse(
             localStorage.getItem("smartqCurrentUser") || "null"
         );
-
+        const userId = currentUser?.user_id || currentUser?.id;
         // Login verification
-        if (!currentUser || !currentUser.user_id) {
+        if (!currentUser || !userId) {
 
             bookingMessage.textContent =
                 "Please login before booking your token.";
 
             setTimeout(function () {
-                window.location.href = "login.html";
+                window.location.href = "/login";
             }, 1000);
 
             return;
@@ -376,7 +384,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // Prepare backend request
         const bookingData = {
 
-            user_id: currentUser.user_id,
+            user_id: userId,
 
             industry: selectedIndustry,
             category: selectedCategory,
@@ -452,7 +460,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             setTimeout(function () {
 
-                window.location.href = "dashboard.html";
+                window.location.href = "/dashboard";
 
             }, 1000);
 
@@ -462,6 +470,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             bookingMessage.textContent =
                 "Cannot connect to SMART Q backend. Please check whether Flask is running.";
+            if (submitButton) {
+    submitButton.disabled = false;
+    submitButton.textContent = "Book Token";
+}
         }
 
     });
