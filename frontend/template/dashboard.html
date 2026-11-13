@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMART Q - Dashboard</title>
+    <link rel="stylesheet" href="static/css/dashboard.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="logo">SMART <span>Q</span></div>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="booking.html">Book Token</a>
+        <a href="dashboard.html" class="active">Dashboard</a>
+        <a href="login.html">Logout</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <h1>My SMART Q Dashboard</h1>
+        <p>Track your token and receive updates before your turn.</p>
+    </section>
+
+    <section class="card">
+        <h2>My Queue Status</h2>
+
+        <div class="queue-grid">
+            <div class="info-box">
+                <span>Token Number</span>
+                <strong id="tokenNumber">--</strong>
+            </div>
+
+            <div class="info-box">
+                <span>Industry</span>
+                <strong id="industryName">--</strong>
+            </div>
+
+            <div class="info-box">
+                <span>Service</span>
+                <strong id="serviceName">--</strong>
+            </div>
+
+            <div class="info-box">
+                <span>Estimated Service Duration</span>
+                <strong id="serviceTime">--</strong>
+            </div>
+
+            <div class="info-box">
+                <span>People Ahead</span>
+                <strong id="peopleAhead">--</strong>
+            </div>
+
+            <div class="info-box">
+                <span>Estimated Waiting Time</span>
+                <strong id="waitingTime">Calculating...</strong>
+            </div>
+
+            <div class="info-box">
+                <span>Queue Status</span>
+                <strong id="queueStatus">Loading...</strong>
+            </div>
+        </div>
+
+        <p id="queueMessage" class="message" aria-live="polite">
+            Connecting to SMART Q...
+        </p>
+    </section>
+
+    <section class="card">
+        <h2>Notification Settings</h2>
+        <p>Choose when you want to be notified before your turn.</p>
+
+        <div class="settings-list">
+            <label>
+                <input type="checkbox" class="alert-time" value="15">
+                15 minutes before
+            </label>
+
+            <label>
+                <input type="checkbox" class="alert-time" value="10" checked>
+                10 minutes before
+            </label>
+
+            <label>
+                <input type="checkbox" class="alert-time" value="5" checked>
+                5 minutes before
+            </label>
+
+            <label>
+                <input type="checkbox" class="alert-time" value="2">
+                2 minutes before
+            </label>
+
+            <label>
+                <input type="checkbox" class="alert-time" value="1">
+                1 minute before
+            </label>
+        </div>
+
+        <button type="button" id="saveAlertSettings" class="btn primary">
+            Save Settings
+        </button>
+
+        <p id="settingsMessage" class="message" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+        <h2>Voice and Browser Notifications</h2>
+        <p>Enable both features to receive audible and browser alerts.</p>
+
+        <div class="button-row">
+            <button type="button" id="notifyButton" class="btn secondary">
+                Enable Browser Notifications
+            </button>
+
+            <button type="button" id="voiceButton" class="btn secondary">
+                Enable Voice Assistance
+            </button>
+        </div>
+
+        <p id="notificationMessage" class="message" aria-live="polite"></p>
+    </section>
+
+    <section class="card ready-card">
+        <h2 id="readyTitle">Waiting for Your Turn</h2>
+
+        <p id="readyDescription">
+            SMART Q will notify you when your turn is approaching.
+        </p>
+
+        <div id="countdown" class="countdown">02:00</div>
+
+        <button type="button" id="readyButton" class="btn primary" disabled>
+            I'm Ready
+        </button>
+
+        <p id="readyMessage" class="message" aria-live="polite"></p>
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 SMART Q - Smart Queue Management System</p>
+</footer>
+
+<script src="static/js/notifications.js"></script>
+<script src="static/js/queue.js"></script>
+
+</body>
+</html>
