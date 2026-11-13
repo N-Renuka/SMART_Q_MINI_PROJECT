@@ -2,7 +2,11 @@ from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta
 from database import db
 from models import Token
-from services.queue_service import get_queue, serve_next_token, remove_expired_tokens
+from services.queue_service import (
+    get_queue,
+    serve_next_token,
+    remove_expired_tokens
+)
 
 token_bp = Blueprint("token", __name__)
 
@@ -14,6 +18,7 @@ def book_token():
 
     service = data.get("service")
     user_id = data.get("user_id")
+    emergency = data.get("emergency", False)
 
     if not service or not user_id:
         return jsonify({
@@ -34,7 +39,8 @@ def book_token():
     new_token = Token(
         token_number=token_number,
         user_id=user_id,
-        service=service
+        service=service,
+        emergency=emergency
     )
 
     db.session.add(new_token)
@@ -44,7 +50,8 @@ def book_token():
         "message": "Token booked successfully",
         "token_number": token_number,
         "service": service,
-        "status": "WAITING"
+        "status": "WAITING",
+        "emergency": emergency
     }), 201
 
 

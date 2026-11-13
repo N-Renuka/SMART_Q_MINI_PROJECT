@@ -1,15 +1,20 @@
 from models import Token
 from database import db
-from datetime import datetime, timedelta
+from datetime import datetime
+
 
 # Average time required to serve one token
 AVERAGE_SERVICE_TIME = 5
 
 
 def get_queue():
+
     tokens = Token.query.filter_by(
         status="WAITING"
-    ).order_by(Token.id).all()
+    ).order_by(
+        Token.emergency.desc(),
+        Token.id
+    ).all()
 
     queue = []
 
@@ -21,6 +26,7 @@ def get_queue():
             "token_number": token.token_number,
             "service": token.service,
             "status": token.status,
+            "emergency": token.emergency,
             "position": index + 1,
             "estimated_wait_minutes": waiting_time
         })
@@ -29,9 +35,13 @@ def get_queue():
 
 
 def serve_next_token():
+
     token = Token.query.filter_by(
         status="WAITING"
-    ).order_by(Token.id).first()
+    ).order_by(
+        Token.emergency.desc(),
+        Token.id
+    ).first()
 
     if not token:
         return None
@@ -43,10 +53,13 @@ def serve_next_token():
     return {
         "token_number": token.token_number,
         "service": token.service,
-        "status": token.status
+        "status": token.status,
+        "emergency": token.emergency
     }
 
+
 def remove_expired_tokens():
+
     tokens = Token.query.filter_by(
         status="READY"
     ).all()

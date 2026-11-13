@@ -18,6 +18,7 @@ class Token(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     service = db.Column(db.String(100), nullable=False)
     status = db.Column(db.String(20), default="WAITING")
+    emergency = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.now)
     turn_time = db.Column(db.DateTime)
     ready_deadline = db.Column(db.DateTime)
