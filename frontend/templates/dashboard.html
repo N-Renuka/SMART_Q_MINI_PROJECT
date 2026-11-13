@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | SMART Q</title>
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<header class="navbar">
+    <a href="index.html" class="logo">SMART <span>Q</span></a>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="booking.html">Book Token</a>
+        <button class="link-button" id="logoutButton">Logout</button>
+    </nav>
+</header>
+
+<main class="dashboard-container">
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">SMART Q DASHBOARD</p>
+            <h1 id="welcomeMessage">Welcome!</h1>
+            <p class="muted">Here is your queue information.</p>
+        </div>
+        <a href="booking.html" class="btn primary">Book New Token</a>
+    </div>
+
+    <section class="dashboard-grid">
+        <article class="dashboard-card token-card">
+            <p class="muted">Your Token Number</p>
+            <h2 id="tokenNumber">Not booked</h2>
+            <p id="serviceName">No active service</p>
+        </article>
+
+        <article class="dashboard-card">
+            <p class="muted">People Ahead</p>
+            <h2 id="peopleAhead">--</h2>
+            <p>Illustrative demo value</p>
+        </article>
+
+        <article class="dashboard-card">
+            <p class="muted">Estimated Waiting Time</p>
+            <h2 id="waitTime">--</h2>
+            <p>Illustrative demo value</p>
+        </article>
+    </section>
+
+
+<section class="status-card">
+    <h2>Queue Status</h2>
+
+    <p id="queueStatus">Waiting for your turn...</p>
+
+    <div class="ready-panel">
+        <h3 id="readyTitle">Your turn has not arrived yet</h3>
+
+        <p id="readyDescription">
+            You will receive a notification before your turn.
+        </p>
+
+        <div id="countdown" class="countdown">02:00</div>
+
+        <button id="readyButton"
+                class="btn primary full-width"
+                disabled>
+            I'm Ready
+        </button>
+    </div>
+
+    <p id="dashboardMessage" class="form-message"></p>
+
+    <button class="btn secondary" id="notifyButton">
+        Enable Notifications
+    </button>
+
+    <button class="btn secondary" id="voiceButton">
+        Enable Voice Alerts
+    </button>
+</section>
+
+</main>
+
+<script src="static/js/notifications.js"></script>
+<script src="static/js/main.js"></script>
+</body>
+</html>

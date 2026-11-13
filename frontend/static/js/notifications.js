@@ -1,80 +1,85 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const notifyButton = document.getElementById("notifyButton");
-    const voiceButton = document.getElementById("voiceButton");
+    const currentUser = JSON.parse(
+        localStorage.getItem("smartqCurrentUser") || "null"
+    );
 
-    // Browser notification permission
-    if (notifyButton) {
-        notifyButton.addEventListener("click", async function () {
-
-            if (!("Notification" in window)) {
-                alert("Your browser does not support notifications.");
-                return;
-            }
-
-            const permission = await Notification.requestPermission();
-
-            if (permission === "granted") {
-                new Notification("SMART Q", {
-                    body: "Notifications enabled successfully!"
-                });
-
-                document.getElementById("dashboardMessage").textContent =
-                    "Browser notifications enabled.";
-            } else {
-                document.getElementById("dashboardMessage").textContent =
-                    "Notification permission was not granted.";
-            }
-        });
-    }
-
-    // Voice notification
-    if (voiceButton) {
-        voiceButton.addEventListener("click", function () {
-
-            if (!("speechSynthesis" in window)) {
-                alert("Voice notifications are not supported in this browser.");
-                return;
-            }
-
-            const message = new SpeechSynthesisUtterance(
-                "Welcome to Smart Queue. Your queue information is available on your dashboard."
-            );
-
-            message.lang = "en-IN";
-            message.rate = 0.9;
-
-            window.speechSynthesis.speak(message);
-
-            document.getElementById("dashboardMessage").textContent =
-                "Voice notification played.";
-        });
-    }
-});
-
-function speakSmartQ(message) {
-    if (!("speechSynthesis" in window)) {
+    if (!currentUser) {
+        window.location.href = "login.html";
         return;
     }
 
-    window.speechSynthesis.cancel();
+    const notificationList =
+        document.getElementById("notificationList");
 
-    const speech = new SpeechSynthesisUtterance(message);
-    speech.lang = "en-IN";
-    speech.rate = 0.9;
+    const notificationMessage =
+        document.getElementById("notificationMessage");
 
-    window.speechSynthesis.speak(speech);
-}
+    async function loadNotifications() {
 
-function sendSmartQNotification(title, message) {
-    if ("Notification" in window &&
-        Notification.permission === "granted") {
+        try {
 
-        new Notification(title, {
-            body: message
-        });
+            const response = await fetch(
+                `${window.SMARTQ_API_BASE_URL || "http://127.0.0.1:5000/api"}/notifications`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Unable to load notifications."
+                );
+            }
+
+            const notifications = data.notifications || [];
+
+            if (!notificationList) return;
+
+            notificationList.innerHTML = "";
+
+            if (notifications.length === 0) {
+
+                notificationList.textContent =
+                    "You have no notifications yet.";
+
+                return;
+            }
+
+            notifications.forEach(notification => {
+
+                const item = document.createElement("div");
+
+                item.className = "notification-item";
+
+                const heading = document.createElement("h3");
+                heading.textContent =
+                    notification.title || "SMART Q Notification";
+
+                const message = document.createElement("p");
+                message.textContent =
+                    notification.message || notification.text || "";
+
+                const date = document.createElement("small");
+                date.textContent =
+                    notification.created_at || "";
+
+                item.append(heading, message, date);
+
+                notificationList.appendChild(item);
+            });
+
+        } catch (error) {
+
+            console.error("Notification error:", error);
+
+            if (notificationMessage) {
+                notificationMessage.textContent =
+                    "Unable to load notifications.";
+            }
+        }
     }
 
-    speakSmartQ(message);
-}
+    loadNotifications();
+
+});

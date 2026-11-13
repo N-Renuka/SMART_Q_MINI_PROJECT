@@ -1,4 +1,10 @@
 
+// =========================
+// SMART Q BACKEND CONFIGURATION
+// =========================
+
+window.SMARTQ_API_BASE_URL = "http://127.0.0.1:5000/api";
+
 document.addEventListener("DOMContentLoaded", function () {
 
     // =========================
@@ -23,7 +29,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (welcomeMessage) {
         welcomeMessage.textContent =
-            "Welcome, " + currentUser.name + "!";
+            "Welcome, " + (currentUser.name || "User") + "!";
     }
 
     // =========================
@@ -40,6 +46,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("logoutButton");
 
     if (logoutButton) {
+
         logoutButton.addEventListener("click", function () {
 
             localStorage.removeItem("smartqCurrentUser");
@@ -61,7 +68,7 @@ async function loadQueueData(currentUser) {
     try {
 
         const response = await fetch(
-            `${API_BASE_URL}/queue`
+            `${window.SMARTQ_API_BASE_URL}/queue`
         );
 
         const data = await response.json();
@@ -98,26 +105,54 @@ async function loadQueueData(currentUser) {
 
         if (myToken) {
 
-            document.getElementById("tokenNumber").textContent =
-                myToken.token_number;
+            const tokenNumber =
+                document.getElementById("tokenNumber");
 
-            document.getElementById("serviceName").textContent =
-                myToken.service;
+            const serviceName =
+                document.getElementById("serviceName");
 
-            document.getElementById("peopleAhead").textContent =
-                Math.max(0, (myToken.position || 1) - 1);
+            const peopleAhead =
+                document.getElementById("peopleAhead");
 
-            document.getElementById("waitTime").textContent =
-                (myToken.estimated_wait_minutes ??
-                 myToken.waiting_time_minutes ?? 0) + " min";
+            const waitTime =
+                document.getElementById("waitTime");
 
-            document.getElementById("visitLocation").textContent =
-                "Location: " +
-                (myToken.center || myToken.location || "Not specified");
+            const visitLocation =
+                document.getElementById("visitLocation");
 
-            document.getElementById("visitDateDisplay").textContent =
-                "Visit date: " +
-                (myToken.visitDate || "Today");
+            const visitDateDisplay =
+                document.getElementById("visitDateDisplay");
+
+            if (tokenNumber) {
+                tokenNumber.textContent = myToken.token_number;
+            }
+
+            if (serviceName) {
+                serviceName.textContent = myToken.service;
+            }
+
+            if (peopleAhead) {
+                peopleAhead.textContent =
+                    Math.max(0, (myToken.position || 1) - 1);
+            }
+
+            if (waitTime) {
+                waitTime.textContent =
+                    (myToken.estimated_wait_minutes ??
+                     myToken.waiting_time_minutes ?? 0) + " min";
+            }
+
+            if (visitLocation) {
+                visitLocation.textContent =
+                    "Location: " +
+                    (myToken.center || myToken.location || "Not specified");
+            }
+
+            if (visitDateDisplay) {
+                visitDateDisplay.textContent =
+                    "Visit date: " +
+                    (myToken.visitDate || myToken.visit_date || "Today");
+            }
 
             // =========================
             // QUEUE STATUS
@@ -128,17 +163,20 @@ async function loadQueueData(currentUser) {
 
             if (queueStatus) {
 
-                if (myToken.emergency) {
-                    queueStatus.textContent =
-                        "Emergency priority token.";
-                } else {
-                    queueStatus.textContent =
-                        "Your token is booked. Waiting for your turn.";
-                }
-
                 if (myToken.status === "CALLED") {
+
                     queueStatus.textContent =
                         "Your token has been called! Please get ready.";
+
+                } else if (myToken.emergency) {
+
+                    queueStatus.textContent =
+                        "Emergency priority token.";
+
+                } else {
+
+                    queueStatus.textContent =
+                        "Your token is booked. Waiting for your turn.";
                 }
             }
 
@@ -166,20 +204,41 @@ async function loadQueueData(currentUser) {
 
         else if (userToken) {
 
-            document.getElementById("tokenNumber").textContent =
-                userToken.number || "-";
+            const tokenNumber =
+                document.getElementById("tokenNumber");
 
-            document.getElementById("serviceName").textContent =
-                userToken.service || "-";
+            const serviceName =
+                document.getElementById("serviceName");
 
-            document.getElementById("peopleAhead").textContent =
-                "-";
+            const peopleAhead =
+                document.getElementById("peopleAhead");
 
-            document.getElementById("waitTime").textContent =
-                "-";
+            const waitTime =
+                document.getElementById("waitTime");
 
-            document.getElementById("queueStatus").textContent =
-                "Your token is not currently waiting in the queue.";
+            const queueStatus =
+                document.getElementById("queueStatus");
+
+            if (tokenNumber) {
+                tokenNumber.textContent = userToken.number || "-";
+            }
+
+            if (serviceName) {
+                serviceName.textContent = userToken.service || "-";
+            }
+
+            if (peopleAhead) {
+                peopleAhead.textContent = "-";
+            }
+
+            if (waitTime) {
+                waitTime.textContent = "-";
+            }
+
+            if (queueStatus) {
+                queueStatus.textContent =
+                    "Your token is not currently waiting in the queue.";
+            }
 
             const readyButton =
                 document.getElementById("readyButton");
@@ -187,7 +246,6 @@ async function loadQueueData(currentUser) {
             if (readyButton) {
                 readyButton.disabled = true;
             }
-
         }
 
     } catch (error) {
@@ -201,7 +259,5 @@ async function loadQueueData(currentUser) {
             queueStatus.textContent =
                 "Unable to load queue information.";
         }
-
     }
-
 }

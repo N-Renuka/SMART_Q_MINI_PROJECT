@@ -1,5 +1,11 @@
 
+const API_BASE_URL = "http://127.0.0.1:5000/api";
+
 document.addEventListener("DOMContentLoaded", function () {
+
+    // =========================
+    // HTML ELEMENTS
+    // =========================
 
     const industry = document.getElementById("industry");
     const category = document.getElementById("category");
@@ -14,6 +20,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const emergencySection = document.getElementById("emergencySection");
 
     const bookingForm = document.getElementById("bookingForm");
+    const bookingMessage = document.getElementById("bookingMessage");
+
+    if (!bookingForm) return;
+
+    // =========================
+    // SERVICE DATA
+    // =========================
 
     const serviceData = {
 
@@ -133,92 +146,125 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     };
 
-    // Set today's date as the minimum visit date.
+    // =========================
+    // DATE VALIDATION
+    // =========================
+
     const visitDate = document.getElementById("visitDate");
 
-    const today = new Date();
-    const localToday = new Date(
-        today.getTime() - today.getTimezoneOffset() * 60000
-    ).toISOString().split("T")[0];
+    if (visitDate) {
+        const today = new Date();
 
-    visitDate.min = localToday;
+        const localToday = new Date(
+            today.getTime() - today.getTimezoneOffset() * 60000
+        ).toISOString().split("T")[0];
 
-    // STEP 1: Select industry.
-    industry.addEventListener("change", function () {
+        visitDate.min = localToday;
+    }
 
-        category.innerHTML = '<option value="">Select category</option>';
-        specificService.innerHTML = '<option value="">Select service</option>';
+    // =========================
+    // STEP 1: SELECT INDUSTRY
+    // =========================
 
-        serviceSection.hidden = true;
-        detailsSection.hidden = true;
+    if (industry) {
 
-        const selectedIndustry = industry.value;
+        industry.addEventListener("change", function () {
 
-        if (!selectedIndustry) {
-            categorySection.hidden = true;
-            return;
-        }
+            category.innerHTML = '<option value="">Select category</option>';
+            specificService.innerHTML = '<option value="">Select service</option>';
 
-        const categories = serviceData[selectedIndustry];
-
-        Object.keys(categories).forEach(function (name) {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            category.appendChild(option);
-        });
-
-        categorySection.hidden = false;
-
-        // Show outpass-specific fields only for outpass.
-        const isOutpass = selectedIndustry === "Outpass";
-
-        outpassSection.hidden = !isOutpass;
-        addressSection.hidden = isOutpass;
-        emergencySection.hidden = isOutpass;
-
-        document.getElementById("startingAddress").required = !isOutpass;
-
-        document.getElementById("destination").required = isOutpass;
-        document.getElementById("departureTime").required = isOutpass;
-        document.getElementById("returnTime").required = isOutpass;
-        document.getElementById("outpassReason").required = isOutpass;
-    });
-
-    // STEP 2: Select category.
-    category.addEventListener("change", function () {
-
-        specificService.innerHTML = '<option value="">Select service</option>';
-        detailsSection.hidden = true;
-
-        if (!category.value) {
             serviceSection.hidden = true;
-            return;
-        }
+            detailsSection.hidden = true;
 
-        const selectedIndustry = industry.value;
-        const selectedCategory = category.value;
+            const selectedIndustry = industry.value;
 
-        const services = serviceData[selectedIndustry][selectedCategory];
+            if (!selectedIndustry) {
+                categorySection.hidden = true;
+                return;
+            }
 
-        services.forEach(function (service) {
-            const option = document.createElement("option");
-            option.value = service;
-            option.textContent = service;
-            specificService.appendChild(option);
+            const categories = serviceData[selectedIndustry];
+
+            if (!categories) return;
+
+            Object.keys(categories).forEach(function (name) {
+
+                const option = document.createElement("option");
+
+                option.value = name;
+                option.textContent = name;
+
+                category.appendChild(option);
+            });
+
+            categorySection.hidden = false;
+
+            const isOutpass = selectedIndustry === "Outpass";
+
+            outpassSection.hidden = !isOutpass;
+            addressSection.hidden = isOutpass;
+            emergencySection.hidden = isOutpass;
+
+            document.getElementById("startingAddress").required = !isOutpass;
+
+            document.getElementById("destination").required = isOutpass;
+            document.getElementById("departureTime").required = isOutpass;
+            document.getElementById("returnTime").required = isOutpass;
+            document.getElementById("outpassReason").required = isOutpass;
         });
+    }
 
-        serviceSection.hidden = false;
-    });
+    // =========================
+    // STEP 2: SELECT CATEGORY
+    // =========================
 
-    // STEP 3: Select specific service.
-    specificService.addEventListener("change", function () {
+    if (category) {
 
-        detailsSection.hidden = !specificService.value;
-    });
+        category.addEventListener("change", function () {
 
-    // STEP 4: Submit booking.
-    bookingForm.addEventListener("submit", function (event) {
+            specificService.innerHTML = '<option value="">Select service</option>';
+
+            detailsSection.hidden = true;
+
+            if (!category.value) {
+                serviceSection.hidden = true;
+                return;
+            }
+
+            const services =
+                serviceData[industry.value][category.value];
+
+            services.forEach(function (service) {
+
+                const option = document.createElement("option");
+
+                option.value = service;
+                option.textContent = service;
+
+                specificService.appendChild(option);
+            });
+
+            serviceSection.hidden = false;
+        });
+    }
+
+    // =========================
+    // STEP 3: SELECT SERVICE
+    // =========================
+
+    if (specificService) {
+
+        specificService.addEventListener("change", function () {
+
+            detailsSection.hidden = !specificService.value;
+        });
+    }
+
+    // =========================
+    // STEP 4: BOOK TOKEN THROUGH BACKEND
+    // =========================
+
+    bookingForm.addEventListener("submit", async function (event) {
 
         event.preventDefault();
 
@@ -226,78 +272,198 @@ document.addEventListener("DOMContentLoaded", function () {
             localStorage.getItem("smartqCurrentUser") || "null"
         );
 
-        if (!currentUser) {
-            alert("Please login before booking your token.");
-            window.location.href = "login.html";
+        // Login verification
+        if (!currentUser || !currentUser.user_id) {
+
+            bookingMessage.textContent =
+                "Please login before booking your token.";
+
+            setTimeout(function () {
+                window.location.href = "login.html";
+            }, 1000);
+
             return;
         }
 
-        const isOutpass = industry.value === "Outpass";
+        const selectedIndustry = industry.value;
+        const selectedCategory = category.value;
+        const service = specificService.value;
 
-        const booking = {
-            industry: industry.value,
-            category: category.value,
-            service: specificService.value,
-            location: document.getElementById("location").value.trim(),
-            visitDate: visitDate.value,
-            emergency: document.getElementById("emergency").checked,
-            userEmail: currentUser.email,
-            createdAt: new Date().toISOString()
-        };
+        const location =
+            document.getElementById("location").value.trim();
+
+        const visitDateValue = visitDate.value;
+
+        const isOutpass = selectedIndustry === "Outpass";
+
+        const startingAddress =
+            document.getElementById("startingAddress").value.trim();
+
+        const emergency =
+            !isOutpass &&
+            document.getElementById("emergency").checked;
+
+        // Validate selection
+        if (!selectedIndustry || !selectedCategory || !service) {
+
+            bookingMessage.textContent =
+                "Please select industry, category and service.";
+
+            return;
+        }
+
+        if (!location || !visitDateValue) {
+
+            bookingMessage.textContent =
+                "Please enter location and visit date.";
+
+            return;
+        }
+
+        if (!isOutpass && !startingAddress) {
+
+            bookingMessage.textContent =
+                "Please enter your starting address.";
+
+            return;
+        }
+
+        // Validate outpass
+        let outpassDetails = {};
 
         if (isOutpass) {
-            const departure = new Date(
-                document.getElementById("departureTime").value
-            );
 
-            const returnDate = new Date(
-                document.getElementById("returnTime").value
-            );
+            const departure =
+                document.getElementById("departureTime").value;
 
-            if (returnDate <= departure) {
-                document.getElementById("bookingMessage").textContent =
+            const returnTime =
+                document.getElementById("returnTime").value;
+
+            if (
+                !departure ||
+                !returnTime ||
+                returnTime <= departure
+            ) {
+
+                bookingMessage.textContent =
                     "Return date and time must be after departure.";
+
                 return;
             }
 
-            booking.destination =
+            const destination =
                 document.getElementById("destination").value.trim();
 
-            booking.departureTime =
-                document.getElementById("departureTime").value;
-
-            booking.returnTime =
-                document.getElementById("returnTime").value;
-
-            booking.reason =
+            const reason =
                 document.getElementById("outpassReason").value.trim();
 
-        } else {
-            booking.startingAddress =
-                document.getElementById("startingAddress").value.trim();
+            if (!destination || !reason) {
+
+                bookingMessage.textContent =
+                    "Please complete all outpass details.";
+
+                return;
+            }
+
+            outpassDetails = {
+                destination: destination,
+                departureTime: departure,
+                returnTime: returnTime,
+                reason: reason
+            };
         }
 
-        // Temporary frontend demonstration only.
-        // Actual token generation must be performed by Renuka's backend.
-        booking.number = "SQ" + Math.floor(
-            1000 + Math.random() * 9000
-        );
+        // Prepare backend request
+        const bookingData = {
 
-        booking.status = isOutpass
-            ? "Outpass Request Submitted"
-            : "Booked";
+            user_id: currentUser.user_id,
 
-        booking.peopleAhead = 4;
-        booking.waitTime = 20;
+            industry: selectedIndustry,
+            category: selectedCategory,
+            service: service,
 
-        localStorage.setItem("smartqToken", JSON.stringify(booking));
+            location: location,
+            visit_date: visitDateValue,
+            starting_address: startingAddress,
 
-        document.getElementById("bookingMessage").textContent =
-            "Your demo booking has been created! Redirecting...";
+            emergency: emergency,
 
-        setTimeout(function () {
-            window.location.href = "dashboard.html";
-        }, 1200);
+            ...outpassDetails
+        };
+
+        bookingMessage.textContent =
+            "Connecting to SMART Q and booking your token...";
+
+        try {
+
+            const response = await fetch(
+                `${API_BASE_URL}/book-token`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify(bookingData)
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+
+                bookingMessage.textContent =
+                    data.error || "Token booking failed.";
+
+                return;
+            }
+
+            // Use the REAL backend-generated token.
+            const token = {
+
+                number: data.token_number,
+
+                service: data.service || service,
+
+                industry: selectedIndustry,
+                category: selectedCategory,
+
+                location: location,
+                visitDate: visitDateValue,
+
+                startingAddress: startingAddress,
+
+                emergency: data.emergency ?? emergency,
+
+                status: data.status,
+
+                peopleAhead: 0,
+                waitTime: 0
+            };
+
+            localStorage.setItem(
+                "smartqToken",
+                JSON.stringify(token)
+            );
+
+            bookingMessage.textContent =
+                `Token ${data.token_number} booked successfully! Redirecting...`;
+
+            setTimeout(function () {
+
+                window.location.href = "dashboard.html";
+
+            }, 1000);
+
+        } catch (error) {
+
+            console.error("Booking error:", error);
+
+            bookingMessage.textContent =
+                "Cannot connect to SMART Q backend. Please check whether Flask is running.";
+        }
+
     });
 
 });
