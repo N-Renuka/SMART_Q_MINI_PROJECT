@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from database import db
 from models import Token
+from services.queue_service import get_queue, serve_next_token
 
 token_bp = Blueprint("token", __name__)
 
@@ -44,3 +45,29 @@ def book_token():
         "service": service,
         "status": "WAITING"
     }), 201
+
+
+@token_bp.route("/queue", methods=["GET"])
+def queue():
+
+    queue_data = get_queue()
+
+    return jsonify({
+        "queue": queue_data
+    }), 200
+
+
+@token_bp.route("/serve-next", methods=["POST"])
+def serve_next():
+
+    token = serve_next_token()
+
+    if not token:
+        return jsonify({
+            "message": "No waiting tokens"
+        }), 404
+
+    return jsonify({
+        "message": "Token is now being served",
+        "token": token
+    }), 200
