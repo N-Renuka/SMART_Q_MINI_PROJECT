@@ -1,10 +1,49 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | SMART Q</title>
+    <link rel="stylesheet" href="static/css/style.css">
 </head>
 <body>
 
+<header class="navbar">
+    <a href="index.html" class="logo">SMART <span>Q</span></a>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="login.html">Login</a>
+    </nav>
+</header>
+
+<main class="auth-container">
+    <form class="auth-card" id="registerForm">
+        <p class="eyebrow">CREATE YOUR ACCOUNT</p>
+        <h2>Join SMART Q</h2>
+        <p class="muted">Register to book and manage your tokens.</p>
+
+        <label for="name">Full name</label>
+        <input type="text" id="name" placeholder="Enter your name" required>
+
+        <label for="regEmail">Email address</label>
+        <input type="email" id="regEmail" placeholder="Enter your email" required>
+
+        <label for="phone">Phone number</label>
+        <input type="tel" id="phone" placeholder="Enter your phone number"
+               pattern="[0-9]{10}" maxlength="10" required>
+
+        <label for="regPassword">Password</label>
+        <input type="password" id="regPassword" placeholder="Create a password"
+               minlength="6" required>
+
+        <button type="submit" class="btn primary full-width">Create Account</button>
+
+        <p class="form-message" id="registerMessage"></p>
+        <p class="auth-switch">Already registered? <a href="login.html">Login</a></p>
+    </form>
+</main>
+
+<script src="static/js/main.js"></script>
 </body>
 </html>

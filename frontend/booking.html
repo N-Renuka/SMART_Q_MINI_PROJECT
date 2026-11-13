@@ -1,10 +1,59 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Token | SMART Q</title>
+    <link rel="stylesheet" href="static/css/style.css">
 </head>
 <body>
 
+<header class="navbar">
+    <a href="index.html" class="logo">SMART <span>Q</span></a>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="login.html">Login</a>
+    </nav>
+</header>
+
+<main class="auth-container">
+    <form class="auth-card wide-card" id="bookingForm">
+        <p class="eyebrow">DIGITAL QUEUE BOOKING</p>
+        <h2>Book Your Token</h2>
+        <p class="muted">Choose your service and provide your details.</p>
+
+        <label for="service">Select service</label>
+        <select id="service" required>
+            <option value="">Choose a service</option>
+            <option value="Banking">Banking Services</option>
+            <option value="Hospital">Hospital Services</option>
+            <option value="Government">Government Services</option>
+            <option value="Education">Educational Services</option>
+            <option value="Other">Other Services</option>
+        </select>
+
+        <label for="location">Service location</label>
+        <input type="text" id="location" placeholder="Enter service center name or address" required>
+
+        <label for="visitDate">Preferred visit date</label>
+        <input type="date" id="visitDate" required>
+
+        <label for="startingAddress">Your starting address</label>
+        <textarea id="startingAddress" rows="3"
+                  placeholder="Enter your current or starting address" required></textarea>
+
+        <label class="check-label">
+            <input type="checkbox" id="emergency">
+            I am requesting emergency priority (subject to authorization)
+        </label>
+
+        <button type="submit" class="btn primary full-width">Generate My Token</button>
+        <p class="form-message" id="bookingMessage"></p>
+    </form>
+</main>
+
+<script src="static/js/booking.js"></script>
 </body>
 </html>
