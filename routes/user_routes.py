@@ -13,13 +13,14 @@ def register_user():
     name = data.get("name")
     email = data.get("email")
     phone = data.get("phone")
+    password = data.get("password")
     address = data.get("address")
     latitude = data.get("latitude")
     longitude = data.get("longitude")
 
-    if not name or not email or not phone:
+    if not name or not email or not phone or not password:
         return jsonify({
-            "error": "name, email and phone are required"
+            "error": "name, email, phone and password are required"
         }), 400
 
     existing_user = User.query.filter_by(
@@ -35,6 +36,7 @@ def register_user():
         name=name,
         email=email,
         phone=phone,
+        password=password,
         address=address,
         latitude=latitude,
         longitude=longitude
@@ -53,3 +55,34 @@ def register_user():
         "latitude": user.latitude,
         "longitude": user.longitude
     }), 201
+
+
+@user_bp.route("/login", methods=["POST"])
+def login_user():
+
+    data = request.get_json()
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not email or not password:
+        return jsonify({
+            "error": "email and password are required"
+        }), 400
+
+    user = User.query.filter_by(
+        email=email
+    ).first()
+
+    if not user or user.password != password:
+        return jsonify({
+            "error": "Invalid email or password"
+        }), 401
+
+    return jsonify({
+        "message": "Login successful",
+        "user_id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone
+    }), 200
