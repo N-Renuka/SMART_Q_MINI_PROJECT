@@ -106,9 +106,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     return;
                 }
 
-                // Store backend user information.
-                // This is only for keeping the logged-in user
-                // available between frontend pages.
                 localStorage.setItem(
                     "smartqCurrentUser",
                     JSON.stringify({
@@ -152,50 +149,7 @@ document.addEventListener("DOMContentLoaded", function () {
         welcomeMessage.textContent =
             "Welcome, " + currentUser.name + "!";
 
-        const token = JSON.parse(
-            localStorage.getItem("smartqToken") || "null"
-        );
-
-        if (token) {
-            document.getElementById("tokenNumber").textContent =
-                token.number;
-
-            document.getElementById("serviceName").textContent =
-                token.service;
-
-            document.getElementById("peopleAhead").textContent =
-                token.peopleAhead;
-
-            document.getElementById("waitTime").textContent =
-                token.waitTime + " min";
-
-            document.getElementById("visitLocation").textContent =
-                "Location: " + token.location;
-
-            document.getElementById("visitDateDisplay").textContent =
-                "Visit date: " + token.visitDate;
-
-            document.getElementById("queueStatus").textContent =
-                "Your token has been booked. Waiting for your turn.";
-
-            document.getElementById("readyButton").disabled = false;
-        }
-
-
-        // =========================
-        // READY BUTTON
-        // =========================
-
-        const readyButton =
-            document.getElementById("readyButton");
-
-        if (readyButton) {
-            readyButton.addEventListener("click", function () {
-
-                document.getElementById("dashboardMessage").textContent =
-                    "You confirmed that you are ready.";
-            });
-        }
+        loadQueueData(currentUser);
     }
 
 
@@ -210,8 +164,109 @@ document.addEventListener("DOMContentLoaded", function () {
         logoutButton.addEventListener("click", function () {
 
             localStorage.removeItem("smartqCurrentUser");
+            localStorage.removeItem("smartqToken");
 
             window.location.href = "index.html";
         });
     }
 });
+
+
+// =====================================================
+// LOAD REAL QUEUE DATA FROM BACKEND
+// =====================================================
+
+async function loadQueueData(currentUser) {
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE_URL}/queue`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to load queue."
+            );
+        }
+
+        const queue = data.queue || [];
+
+        const userToken = JSON.parse(
+            localStorage.getItem("smartqToken") || "null"
+        );
+
+        let myToken = null;
+
+        if (userToken) {
+
+            myToken = queue.find(
+                token =>
+                    token.token_number === userToken.number
+            );
+        }
+
+
+        // =========================
+        // DISPLAY USER TOKEN
+        // =========================
+
+        if (myToken) {
+
+            document.getElementById("tokenNumber").textContent =
+                myToken.token_number;
+
+            document.getElementById("serviceName").textContent =
+                myToken.service;
+
+            document.getElementById("peopleAhead").textContent =
+                myToken.position - 1;
+
+            document.getElementById("waitTime").textContent =
+                myToken.estimated_wait_minutes + " min";
+
+            document.getElementById("queueStatus").textContent =
+                "Your token is waiting in the queue.";
+
+            if (myToken.emergency) {
+
+                document.getElementById("queueStatus").textContent =
+                    "Emergency priority token.";
+
+            }
+        }
+
+
+        // =========================
+        // TOKEN NOT FOUND
+        // =========================
+
+        else if (userToken) {
+
+            document.getElementById("tokenNumber").textContent =
+                userToken.number;
+
+            document.getElementById("serviceName").textContent =
+                userToken.service;
+
+            document.getElementById("peopleAhead").textContent =
+                "-";
+
+            document.getElementById("waitTime").textContent =
+                "-";
+
+            document.getElementById("queueStatus").textContent =
+                "Your token is not currently waiting in the queue.";
+        }
+
+
+    } catch (error) {
+
+        console.error("Queue loading error:", error);
+
+        document.getElementById("queueStatus").textContent =
+            "Unable to load queue information.";
+    }
+}
