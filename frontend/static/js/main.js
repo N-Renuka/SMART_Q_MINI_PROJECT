@@ -1,157 +1,36 @@
-// SMART Q frontend
-// Connected to Flask backend
-
-const API_BASE_URL = "http://127.0.0.1:5000/api";
 
 document.addEventListener("DOMContentLoaded", function () {
 
     // =========================
-    // REGISTRATION
+    // GET CURRENT USER
     // =========================
 
-    const registerForm = document.getElementById("registerForm");
+    const currentUser = JSON.parse(
+        localStorage.getItem("smartqCurrentUser") || "null"
+    );
 
-    if (registerForm) {
-        registerForm.addEventListener("submit", async function (event) {
-            event.preventDefault();
-
-            const user = {
-                name: document.getElementById("name").value.trim(),
-                email: document.getElementById("regEmail").value.trim().toLowerCase(),
-                phone: document.getElementById("phone").value.trim(),
-                password: document.getElementById("regPassword").value
-            };
-
-            const message = document.getElementById("registerMessage");
-
-            try {
-                const response = await fetch(
-                    `${API_BASE_URL}/register`,
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify(user)
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    message.textContent =
-                        data.error || "Registration failed.";
-                    return;
-                }
-
-                message.textContent =
-                    "Registration successful! Redirecting to login...";
-
-                setTimeout(() => {
-                    window.location.href = "login.html";
-                }, 1200);
-
-            } catch (error) {
-                console.error("Registration error:", error);
-
-                message.textContent =
-                    "Cannot connect to SMART Q backend.";
-            }
-        });
+    if (!currentUser) {
+        window.location.href = "login.html";
+        return;
     }
 
-
     // =========================
-    // LOGIN
-    // =========================
-
-    const loginForm = document.getElementById("loginForm");
-
-    if (loginForm) {
-        loginForm.addEventListener("submit", async function (event) {
-            event.preventDefault();
-
-            const email = document
-                .getElementById("email")
-                .value
-                .trim()
-                .toLowerCase();
-
-            const password =
-                document.getElementById("password").value;
-
-            const message =
-                document.getElementById("loginMessage");
-
-            try {
-                const response = await fetch(
-                    `${API_BASE_URL}/login`,
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({
-                            email: email,
-                            password: password
-                        })
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    message.textContent =
-                        data.error || "Invalid login.";
-                    return;
-                }
-
-                localStorage.setItem(
-                    "smartqCurrentUser",
-                    JSON.stringify({
-                        user_id: data.user_id,
-                        name: data.name,
-                        email: data.email,
-                        phone: data.phone
-                    })
-                );
-
-                window.location.href = "dashboard.html";
-
-            } catch (error) {
-                console.error("Login error:", error);
-
-                message.textContent =
-                    "Cannot connect to SMART Q backend.";
-            }
-        });
-    }
-
-
-    // =========================
-    // DASHBOARD
+    // WELCOME MESSAGE
     // =========================
 
     const welcomeMessage =
         document.getElementById("welcomeMessage");
 
     if (welcomeMessage) {
-
-        const currentUser = JSON.parse(
-            localStorage.getItem("smartqCurrentUser") || "null"
-        );
-
-        if (!currentUser) {
-            window.location.href = "login.html";
-            return;
-        }
-
         welcomeMessage.textContent =
             "Welcome, " + currentUser.name + "!";
-
-        loadQueueData(currentUser);
     }
 
+    // =========================
+    // LOAD QUEUE DATA
+    // =========================
+
+    loadQueueData(currentUser);
 
     // =========================
     // LOGOUT
@@ -169,6 +48,7 @@ document.addEventListener("DOMContentLoaded", function () {
             window.location.href = "index.html";
         });
     }
+
 });
 
 
@@ -200,17 +80,20 @@ async function loadQueueData(currentUser) {
 
         let myToken = null;
 
+        // =========================
+        // FIND USER TOKEN
+        // =========================
+
         if (userToken) {
 
-            myToken = queue.find(
-                token =>
-                    token.token_number === userToken.number
+            myToken = queue.find(item =>
+                String(item.token_number) ===
+                String(userToken.number)
             );
         }
 
-
         // =========================
-        // DISPLAY USER TOKEN
+        // DISPLAY TOKEN
         // =========================
 
         if (myToken) {
@@ -222,34 +105,72 @@ async function loadQueueData(currentUser) {
                 myToken.service;
 
             document.getElementById("peopleAhead").textContent =
-                myToken.position - 1;
+                Math.max(0, (myToken.position || 1) - 1);
 
             document.getElementById("waitTime").textContent =
-                myToken.estimated_wait_minutes + " min";
+                (myToken.estimated_wait_minutes ??
+                 myToken.waiting_time_minutes ?? 0) + " min";
 
-            document.getElementById("queueStatus").textContent =
-                "Your token is waiting in the queue.";
+            document.getElementById("visitLocation").textContent =
+                "Location: " +
+                (myToken.center || myToken.location || "Not specified");
 
-            if (myToken.emergency) {
+            document.getElementById("visitDateDisplay").textContent =
+                "Visit date: " +
+                (myToken.visitDate || "Today");
 
-                document.getElementById("queueStatus").textContent =
-                    "Emergency priority token.";
+            // =========================
+            // QUEUE STATUS
+            // =========================
 
+            const queueStatus =
+                document.getElementById("queueStatus");
+
+            if (queueStatus) {
+
+                if (myToken.emergency) {
+                    queueStatus.textContent =
+                        "Emergency priority token.";
+                } else {
+                    queueStatus.textContent =
+                        "Your token is booked. Waiting for your turn.";
+                }
+
+                if (myToken.status === "CALLED") {
+                    queueStatus.textContent =
+                        "Your token has been called! Please get ready.";
+                }
             }
+
+            // =========================
+            // READY BUTTON
+            // =========================
+
+            const readyButton =
+                document.getElementById("readyButton");
+
+            if (readyButton) {
+
+                const isCalled =
+                    myToken.status === "CALLED" ||
+                    Number(myToken.ready_seconds_remaining) > 0;
+
+                readyButton.disabled = !isCalled;
+            }
+
         }
 
-
         // =========================
-        // TOKEN NOT FOUND
+        // TOKEN NOT FOUND IN QUEUE
         // =========================
 
         else if (userToken) {
 
             document.getElementById("tokenNumber").textContent =
-                userToken.number;
+                userToken.number || "-";
 
             document.getElementById("serviceName").textContent =
-                userToken.service;
+                userToken.service || "-";
 
             document.getElementById("peopleAhead").textContent =
                 "-";
@@ -259,14 +180,28 @@ async function loadQueueData(currentUser) {
 
             document.getElementById("queueStatus").textContent =
                 "Your token is not currently waiting in the queue.";
-        }
 
+            const readyButton =
+                document.getElementById("readyButton");
+
+            if (readyButton) {
+                readyButton.disabled = true;
+            }
+
+        }
 
     } catch (error) {
 
         console.error("Queue loading error:", error);
 
-        document.getElementById("queueStatus").textContent =
-            "Unable to load queue information.";
+        const queueStatus =
+            document.getElementById("queueStatus");
+
+        if (queueStatus) {
+            queueStatus.textContent =
+                "Unable to load queue information.";
+        }
+
     }
+
 }
