@@ -11,6 +11,8 @@ class User(db.Model):
     latitude = db.Column(db.Float)
     longitude = db.Column(db.Float)
 
+    tokens = db.relationship("Token", backref="user", lazy=True)
+
 
 class Token(db.Model):
     id = db.Column(db.Integer, primary_key=True)

@@ -7,6 +7,10 @@ from services.queue_service import (
     serve_next_token,
     remove_expired_tokens
 )
+from services.location_service import (
+    calculate_distance,
+    estimate_travel_time
+)
 
 token_bp = Blueprint("token", __name__)
 
@@ -143,4 +147,54 @@ def notification(token_number):
         "token_number": token.token_number,
         "status": token.status,
         "notification": message
+    }), 200
+
+
+@token_bp.route("/eta/<token_number>", methods=["POST"])
+def eta(token_number):
+
+    data = request.get_json()
+
+    user_latitude = data.get("latitude")
+    user_longitude = data.get("longitude")
+
+    if user_latitude is None or user_longitude is None:
+        return jsonify({
+            "error": "latitude and longitude are required"
+        }), 400
+
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
+
+    if not token:
+        return jsonify({
+            "error": "Token not found"
+        }), 404
+
+    user = token.user
+
+    if not user:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    if user.latitude is None or user.longitude is None:
+        return jsonify({
+            "error": "User location is not available"
+        }), 400
+
+    distance = calculate_distance(
+        user_latitude,
+        user_longitude,
+        user.latitude,
+        user.longitude
+    )
+
+    travel_time = estimate_travel_time(distance)
+
+    return jsonify({
+        "token_number": token.token_number,
+        "distance_km": distance,
+        "estimated_travel_time_minutes": travel_time
     }), 200
