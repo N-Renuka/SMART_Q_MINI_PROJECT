@@ -5,28 +5,10 @@ let smartQRefreshTimer = null;
 let smartQCountdownTimer = null;
 let smartQCurrentToken = null;
 let smartQReadySeconds = 0;
-let smartQLastNotificationStatus = "";
-let smartQLastAheadCount = null;
+let smartQLastCountdownStatus = "";
+let smartQNotificationSent = false;
 
-
-// Request browser notification permission
-async function enableSmartQNotifications() {
-
-    if (!("Notification" in window)) {
-        alert("Your browser does not support notifications.");
-        return;
-    }
-
-    const permission = await Notification.requestPermission();
-
-    if (permission === "granted") {
-        alert("SMART Q notifications enabled!");
-    } else {
-        alert("Please allow notifications in your browser settings.");
-    }
-}
-
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", () => {
     const currentUser = JSON.parse(
         localStorage.getItem("smartqCurrentUser") || "null"
     );
@@ -40,447 +22,447 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (welcomeMessage) {
         welcomeMessage.textContent =
-            "Welcome, " + (currentUser.name || "User") + "!";
+            `Welcome, ${currentUser.name || "Customer"}!`;
     }
 
-    const logoutButton = document.getElementById("logoutButton");
+    const savedToken = JSON.parse(
+        localStorage.getItem("smartqToken") || "null"
+    );
 
-    if (logoutButton) {
-        logoutButton.addEventListener("click", function () {
-            localStorage.removeItem("smartqCurrentUser");
-            localStorage.removeItem("smartqToken");
-
-            clearInterval(smartQRefreshTimer);
-            clearInterval(smartQCountdownTimer);
-
-            window.location.href = "/";
-        });
+    if (!savedToken || !savedToken.number) {
+        updateStatus("No active token found. Please book a token.");
+        return;
     }
 
-    const readyButton = document.getElementById("readyButton");
+    smartQCurrentToken = savedToken;
 
-    if (readyButton) {
-        readyButton.disabled = true;
-
-        readyButton.addEventListener("click", confirmReady);
-    }
+    setupLogout();
+    setupNotificationButton();
+    setupVoiceButton();
+    setupNotificationPreference();
+    setupReadyButton();
 
     loadQueueData();
 
-    // Refresh token and queue information every 5 seconds.
     smartQRefreshTimer = setInterval(loadQueueData, 5000);
 });
 
 
-// ============================================
-// LOAD USER TOKEN AND LIVE QUEUE
-// ============================================
+function setupLogout() {
+    const logoutButton = document.getElementById("logoutButton");
 
-async function loadQueueData() {
+    if (!logoutButton) return;
+
+    logoutButton.addEventListener("click", () => {
+        localStorage.removeItem("smartqCurrentUser");
+        localStorage.removeItem("smartqToken");
+
+        if (smartQRefreshTimer) {
+            clearInterval(smartQRefreshTimer);
+        }
+
+        stopCountdown();
+        window.location.href = "/";
+    });
+}
+
+
+function setupNotificationButton() {
     const notifyButton = document.getElementById("notifyButton");
 
-if (notifyButton) {
-    notifyButton.addEventListener("click", enableSmartQNotifications);
-}
-    const userToken = JSON.parse(
-        localStorage.getItem("smartqToken") || "null"
-    );
+    if (!notifyButton) return;
 
-    if (!userToken || !userToken.number) {
-        updateStatus("No token found. Please book a token.");
-        disableReadyButton();
-        return;
+    notifyButton.addEventListener("click", async () => {
+        if (!("Notification" in window)) {
+            updateStatus("Your browser does not support notifications.");
+            return;
+        }
+
+        const permission = await Notification.requestPermission();
+
+        if (permission === "granted") {
+            updateStatus("Browser notifications enabled!");
+            new Notification("SMART Q", {
+                body: "You will receive queue reminders."
+            });
+        } else {
+            updateStatus("Please allow notifications in your browser settings.");
+        }
+    });
+}
+
+
+function setupNotificationPreference() {
+    const preference = document.getElementById("notificationMinutes");
+
+    if (!preference) return;
+
+    const savedMinutes = localStorage.getItem("smartqNotificationMinutes");
+
+    if (savedMinutes && ["5", "10", "20"].includes(savedMinutes)) {
+        preference.value = savedMinutes;
     }
 
-    try {
-        const tokenResponse = await fetch(
-            `${window.SMARTQ_API_BASE_URL}/token/${encodeURIComponent(userToken.number)}`
+    preference.addEventListener("change", () => {
+        localStorage.setItem(
+            "smartqNotificationMinutes",
+            preference.value
         );
+
+        // Allow a reminder using the newly selected threshold.
+        smartQNotificationSent = false;
+        updateStatus(
+            `You will be reminded ${preference.value} minutes before your turn.`
+        );
+
+        loadQueueData();
+    });
+}
+
+
+function setupVoiceButton() {
+    const voiceButton = document.getElementById("voiceButton");
+
+    if (!voiceButton) return;
+
+    function updateVoiceButton() {
+        const enabled =
+            localStorage.getItem("smartqVoiceEnabled") === "true";
+
+        voiceButton.textContent = enabled
+            ? "Disable Voice Alerts"
+            : "Enable Voice Alerts";
+    }
+
+    updateVoiceButton();
+
+    voiceButton.addEventListener("click", () => {
+        const enabled =
+            localStorage.getItem("smartqVoiceEnabled") === "true";
+
+        localStorage.setItem(
+            "smartqVoiceEnabled",
+            enabled ? "false" : "true"
+        );
+
+        updateVoiceButton();
+
+        if (!enabled) {
+            speakMessage("SMART Q voice alerts enabled.");
+        }
+    });
+}
+
+
+function setupReadyButton() {
+    const readyButton = document.getElementById("readyButton");
+
+    if (!readyButton) return;
+
+    readyButton.addEventListener("click", confirmReady);
+}
+
+
+async function loadQueueData() {
+    try {
+        const savedToken = JSON.parse(
+            localStorage.getItem("smartqToken") || "null"
+        );
+
+        if (!savedToken || !savedToken.number) {
+            updateStatus("Your token could not be found.");
+            return;
+        }
+
+        const tokenNumber = savedToken.number;
+
+        const [tokenResponse, queueResponse] = await Promise.all([
+            fetch(
+                `${window.SMARTQ_API_BASE_URL}/token/${encodeURIComponent(tokenNumber)}`
+            ),
+            fetch(`${window.SMARTQ_API_BASE_URL}/queue`)
+        ]);
+
+        if (!tokenResponse.ok || !queueResponse.ok) {
+            throw new Error("Unable to retrieve queue information.");
+        }
 
         const tokenData = await tokenResponse.json();
-
-        if (!tokenResponse.ok) {
-            throw new Error(tokenData.error || "Unable to load your token.");
-        }
-
-        smartQCurrentToken = tokenData;
-
-        displayToken(tokenData);
-
-        // Get the latest waiting queue.
-        const queueResponse = await fetch(
-            `${window.SMARTQ_API_BASE_URL}/queue`
-        );
-
         const queueData = await queueResponse.json();
 
-        if (!queueResponse.ok) {
-            throw new Error(queueData.error || "Unable to load queue.");
-        }
+        displayToken(tokenData);
+        displayActiveToken(queueData.active_token);
 
         const queue = queueData.queue || [];
 
-const myWaitingToken = queue.find(item =>
-    String(item.token_number) === String(userToken.number)
-);
-
-const peopleAhead = document.getElementById("peopleAhead");
-const waitTime = document.getElementById("waitTime");
-
-if (myWaitingToken) {
-    if (peopleAhead) {
-        peopleAhead.textContent = Math.max(
-            0,
-            (myWaitingToken.position || 1) - 1
+        const myWaitingToken = queue.find(
+            token => token.token_number === tokenNumber
         );
-    }
-        // Notify customer when their turn is approaching
-    if (ahead <= 2 && ahead >= 0) {
 
-        if (
-            smartQLastAheadCount !== ahead &&
-            "Notification" in window &&
-            Notification.permission === "granted"
-        ) {
-            new Notification("SMART Q - Your Turn Is Approaching!", {
-                body: ahead === 0
-                    ? "You are next! Please be ready."
-                    : ahead + " people are ahead of you. Your turn is approaching.",
-                icon: "/static/images/logo.png"
-            });
+        if (tokenData.status === "WAITING" && myWaitingToken) {
+            const peopleAhead = Math.max(
+                0,
+                myWaitingToken.position - 1
+            );
+
+            const waitTime = myWaitingToken.estimated_wait_minutes ?? 0;
+
+            setText("peopleAhead", peopleAhead);
+            setText("waitTime", `${waitTime} minutes`);
+
+            checkQueueReminder(waitTime, tokenNumber);
+        } else {
+            setText("peopleAhead", "0");
+
+            if (tokenData.status === "SERVING") {
+                setText("waitTime", "Your turn is now");
+            } else if (tokenData.status === "READY") {
+                setText("waitTime", "Please proceed");
+            } else {
+                setText("waitTime", "0 minutes");
+            }
         }
-
-        smartQLastAheadCount = ahead;
-
-    } else {
-        smartQLastAheadCount = null;
-    }
-
-    if (waitTime) {
-        waitTime.textContent =
-            (myWaitingToken.estimated_wait_minutes || 0) + " min";
-    }
-} else if (tokenData.status !== "WAITING") {
-    if (peopleAhead) peopleAhead.textContent = "0";
-    if (waitTime) waitTime.textContent = "0 min";
-}
 
     } catch (error) {
-        console.error("SMART Q loading error:", error);
-        updateStatus(error.message || "Unable to load queue information.");
+        console.error("SMART Q error:", error);
+        updateStatus("Unable to refresh queue. Please check your connection.");
     }
 }
 
 
-// ============================================
-// DISPLAY TOKEN DETAILS
-// ============================================
+function displayActiveToken(activeToken) {
+    const numberElement = document.getElementById("activeTokenNumber");
+    const serviceElement = document.getElementById("activeTokenService");
+
+    if (!activeToken) {
+        if (numberElement) {
+            numberElement.textContent = "No active token";
+        }
+
+        if (serviceElement) {
+            serviceElement.textContent = "Waiting for the next customer";
+        }
+
+        return;
+    }
+
+    if (numberElement) {
+        numberElement.textContent = activeToken.token_number || "N/A";
+    }
+
+    if (serviceElement) {
+        serviceElement.textContent =
+            `${activeToken.service || "Service"} (${activeToken.status || "ACTIVE"})`;
+    }
+}
+
 
 function displayToken(token) {
+    if (!token) return;
 
-    const tokenNumber = document.getElementById("tokenNumber");
-    const serviceName = document.getElementById("serviceName");
+    const previousStatus = smartQCurrentToken
+        ? smartQCurrentToken.status
+        : null;
 
-    const readyTitle = document.getElementById("readyTitle");
-    const readyDescription = document.getElementById("readyDescription");
+    smartQCurrentToken = token;
+
+    setText("tokenNumber", token.token_number || "N/A");
+    setText("serviceName", token.service || "N/A");
+
+    const statusElement = document.getElementById("queueStatus");
+
+    if (statusElement) {
+        statusElement.textContent = token.status || "UNKNOWN";
+    }
 
     const readyButton = document.getElementById("readyButton");
 
-    if (tokenNumber) {
-        tokenNumber.textContent = token.token_number;
-    }
+    if (token.status === "WAITING") {
+        setText("readyTitle", "Please wait for your turn");
+        setText("readyDescription", "We will notify you when your turn is approaching.");
+        disableReadyButton(true);
+        stopCountdown();
 
-    if (serviceName) {
-        serviceName.textContent = token.service;
-    }
+    } else if (token.status === "SERVING") {
+        setText("readyTitle", "Your token is being called!");
+        setText("readyDescription", "Please reach the service counter.");
 
-    switch (token.status) {
+        disableReadyButton(false);
 
-        case "WAITING":
+        if (previousStatus !== "SERVING") {
+            const seconds = Number(token.ready_seconds_remaining || 120);
+            startCountdown(seconds);
 
-            updateStatus(
-                token.emergency
-                    ? "Emergency priority token. Waiting for your turn."
-                    : "Your token is booked. Waiting for your turn."
+            sendBrowserNotification(
+                "SMART Q - Your Turn",
+                `Token ${token.token_number} is being called. Please reach the counter.`
             );
 
+            speakMessage("Your token is being called. Please reach the counter.");
+        }
 
-            if (readyTitle) {
-                readyTitle.textContent = "Waiting for your turn";
-            }
+    } else if (token.status === "READY") {
+        setText("readyTitle", "Your turn is ready");
+        setText("readyDescription", "Please proceed to the service counter.");
+        disableReadyButton(true);
+        stopCountdown();
 
-            if (readyDescription) {
-                readyDescription.textContent =
-                    "We will notify you when your turn is approaching.";
-            }
+    } else if (token.status === "COMPLETED") {
+        setText("readyTitle", "Service completed");
+        setText("readyDescription", "Thank you for using SMART Q.");
+        disableReadyButton(true);
+        stopCountdown();
 
-            disableReadyButton();
-            stopCountdown();
-
-            break;
-
-        case "SERVING":
-
-            updateStatus(
-                "It's your turn! Please be ready."
-            );
-                        if (smartQLastNotificationStatus !== "SERVING") {
-
-                if (
-                    "Notification" in window &&
-                    Notification.permission === "granted"
-                ) {
-                    new Notification("SMART Q - It's Your Turn!", {
-                        body: "Your token has been called. Please be ready!"
-                    });
-                }
-
-                // Voice announcement if enabled
-                if (
-                    localStorage.getItem("smartqVoiceEnabled") === "true" &&
-                    "speechSynthesis" in window
-                ) {
-                    const message = new SpeechSynthesisUtterance(
-                        "Attention! Your token has been called. Please be ready."
-                    );
-
-                    window.speechSynthesis.speak(message);
-                }
-
-                smartQLastNotificationStatus = "SERVING";
-            }
-
-            if (readyTitle) {
-                readyTitle.textContent = "Your turn has arrived!";
-            }
-
-            if (readyDescription) {
-                readyDescription.textContent =
-                    "Click I'm Ready within 2 minutes to confirm your availability.";
-            }
-
-            if (readyButton) {
-                readyButton.disabled = false;
-                readyButton.textContent = "I'm Ready";
-            }
-
-            startCountdown(token.ready_seconds_remaining);
-
-            break;
-
-        case "READY":
-
-            updateStatus(
-                "You confirmed that you are ready. Please proceed to the service counter."
-            );
-
-            if (readyTitle) {
-                readyTitle.textContent = "You're marked as READY!";
-            }
-
-            if (readyDescription) {
-                readyDescription.textContent =
-                    "Please proceed to the service counter.";
-            }
-
-            disableReadyButton();
-            stopCountdown();
-
-            if (readyButton) {
-                readyButton.textContent = "You're Ready!";
-            }
-
-            break;
-
-        case "REMOVED":
-
-            updateStatus(
-                "Your token was removed because the 2-minute response time expired."
-            );
-
-            if (readyTitle) {
-                readyTitle.textContent = "Response time expired";
-            }
-
-            if (readyDescription) {
-                readyDescription.textContent =
-                    "Your token is no longer active. Please book another token.";
-            }
-
-            disableReadyButton();
-            stopCountdown();
-
-            break;
-
-        case "COMPLETED":
-
-            updateStatus("Your service has been completed.");
-
-            if (readyTitle) {
-                readyTitle.textContent = "Service completed";
-            }
-
-            if (readyDescription) {
-                readyDescription.textContent =
-                    "Thank you for using SMART Q.";
-            }
-
-            disableReadyButton();
-            stopCountdown();
-
-            break;
-
-        default:
-
-            updateStatus("Token status: " + token.status);
-
-            disableReadyButton();
-            stopCountdown();
+    } else if (token.status === "REMOVED") {
+        setText("readyTitle", "Token expired or removed");
+        setText("readyDescription", "Please contact the staff for assistance.");
+        disableReadyButton(true);
+        stopCountdown();
     }
 }
 
 
-// ============================================
-// TWO-MINUTE COUNTDOWN
-// ============================================
+function checkQueueReminder(waitMinutes, tokenNumber) {
+    const preference = document.getElementById("notificationMinutes");
 
-function startCountdown(seconds) {
-    smartQReadySeconds = Math.max(0, Number(seconds) || 0);
+    const selectedMinutes = preference
+        ? Number(preference.value)
+        : Number(localStorage.getItem("smartqNotificationMinutes") || 10);
 
-    const countdown = document.getElementById("countdown");
+    const reminderKey = `smartqReminderSent_${tokenNumber}`;
 
-    clearInterval(smartQCountdownTimer);
+    if (
+        waitMinutes > 0 &&
+        waitMinutes <= selectedMinutes &&
+        localStorage.getItem(reminderKey) !== "true"
+    ) {
+        sendBrowserNotification(
+            "SMART Q - Your Turn Is Approaching",
+            `Your estimated waiting time is ${waitMinutes} minutes. Please get ready.`
+        );
 
-    if (smartQReadySeconds <= 0) {
-        if (countdown) countdown.textContent = "00:00";
-        disableReadyButton();
-        updateStatus("Your response time has expired. Checking token status...");
+        speakMessage(
+            `Your turn is approaching. Estimated waiting time is ${waitMinutes} minutes.`
+        );
+
+        localStorage.setItem(reminderKey, "true");
+    }
+}
+
+
+function sendBrowserNotification(title, message) {
+    if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, {
+            body: message
+        });
+    }
+}
+
+
+function speakMessage(message) {
+    const voiceEnabled =
+        localStorage.getItem("smartqVoiceEnabled") === "true";
+
+    if (!voiceEnabled || !("speechSynthesis" in window)) {
         return;
     }
 
-    updateCountdownDisplay();
+    window.speechSynthesis.cancel();
 
-    smartQCountdownTimer = setInterval(function () {
-        smartQReadySeconds--;
+    const speech = new SpeechSynthesisUtterance(message);
+    speech.lang = "en-IN";
 
-        updateCountdownDisplay();
-
-        if (smartQReadySeconds <= 0) {
-            stopCountdown();
-            disableReadyButton();
-
-            updateStatus(
-                "Your 2-minute response time has expired. Checking token status..."
-            );
-
-            loadQueueData();
-        }
-    }, 1000);
+    window.speechSynthesis.speak(speech);
 }
 
-
-function updateCountdownDisplay() {
-    const countdown = document.getElementById("countdown");
-
-    if (!countdown) return;
-
-    const minutes = Math.floor(smartQReadySeconds / 60);
-    const seconds = smartQReadySeconds % 60;
-
-    countdown.textContent =
-        String(minutes).padStart(2, "0") + ":" +
-        String(seconds).padStart(2, "0");
-}
-
-
-function stopCountdown() {
-    clearInterval(smartQCountdownTimer);
-    smartQCountdownTimer = null;
-    smartQReadySeconds = 0;
-
-    const countdown = document.getElementById("countdown");
-
-    if (countdown) {
-        countdown.textContent = "00:00";
-    }
-}
-
-
-// ============================================
-// I'M READY BUTTON
-// ============================================
 
 async function confirmReady() {
-    if (!smartQCurrentToken ||
-        smartQCurrentToken.status !== "SERVING" ||
-        smartQReadySeconds <= 0) {
+    if (!smartQCurrentToken || !smartQCurrentToken.token_number) {
+        updateStatus("Token information is unavailable.");
         return;
-    }
-
-    const readyButton = document.getElementById("readyButton");
-
-    if (readyButton) {
-        readyButton.disabled = true;
-        readyButton.textContent = "Confirming...";
     }
 
     try {
         const response = await fetch(
             `${window.SMARTQ_API_BASE_URL}/ready/${encodeURIComponent(smartQCurrentToken.token_number)}`,
             {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                }
+                method: "POST"
             }
         );
 
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || "Ready confirmation failed.");
+            throw new Error(data.message || "Unable to confirm readiness.");
         }
 
-        smartQCurrentToken.status = "READY";
-
-        stopCountdown();
-
-        updateStatus(
-            "You are marked as READY! Please proceed to the service counter."
-        );
-
-    } catch (error) {
-        updateStatus(error.message);
-
-        // Refresh from backend to check the actual token status.
+        updateStatus(data.message || "Your readiness has been confirmed.");
         await loadQueueData();
 
-    } finally {
-        if (readyButton && smartQCurrentToken?.status === "READY") {
-            readyButton.textContent = "You're Ready!";
-            readyButton.disabled = true;
+    } catch (error) {
+        console.error(error);
+        updateStatus(error.message || "Unable to confirm readiness.");
+    }
+}
+
+
+function startCountdown(seconds) {
+    stopCountdown();
+
+    smartQReadySeconds = Math.max(0, Number(seconds) || 0);
+    updateCountdownDisplay();
+
+    smartQCountdownTimer = setInterval(() => {
+        if (smartQReadySeconds > 0) {
+            smartQReadySeconds--;
+            updateCountdownDisplay();
+        } else {
+            stopCountdown();
+            updateStatus("Please wait for the staff to update your token.");
         }
-    }
+    }, 1000);
 }
 
 
-// ============================================
-// HELPER FUNCTIONS
-// ============================================
+function updateCountdownDisplay() {
+    const minutes = Math.floor(smartQReadySeconds / 60);
+    const seconds = smartQReadySeconds % 60;
 
-function updateStatus(message) {
-    const queueStatus = document.getElementById("queueStatus");
-
-    if (queueStatus) {
-        queueStatus.textContent = message;
-    }
+    setText(
+        "countdown",
+        `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    );
 }
 
 
-function disableReadyButton() {
+function stopCountdown() {
+    if (smartQCountdownTimer) {
+        clearInterval(smartQCountdownTimer);
+        smartQCountdownTimer = null;
+    }
+
+    setText("countdown", "--:--");
+}
+
+
+function disableReadyButton(disabled) {
     const readyButton = document.getElementById("readyButton");
 
     if (readyButton) {
-        readyButton.disabled = true;
+        readyButton.disabled = disabled;
+    }
+}
+
+
+function updateStatus(message) {
+    setText("dashboardMessage", message);
+}
+
+
+function setText(elementId, value) {
+    const element = document.getElementById(elementId);
+
+    if (element) {
+        element.textContent = value;
     }
 }

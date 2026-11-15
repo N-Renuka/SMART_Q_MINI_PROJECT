@@ -153,10 +153,14 @@ def staff_register():
     phone = data.get("phone", "").strip()
     staff_id = data.get("staff_id", "").strip()
     industry = data.get("industry", "").strip()
+    institution_name = data.get("institution_name", "").strip()
     work_role = data.get("work_role", "").strip()
     password = data.get("password", "")
 
-    if not all([name, email, phone, staff_id, industry, work_role, password]):
+    if not all([
+        name, email, phone, staff_id,
+        industry, institution_name, work_role, password
+    ]):
         return jsonify({"error": "Please fill in all required fields"}), 400
 
     if len(password) < 8:
@@ -177,10 +181,10 @@ def staff_register():
         phone=phone,
         staff_id=staff_id,
         industry=industry,
+        institution_name=institution_name,
         work_role=work_role,
         password=generate_password_hash(password)
     )
-
     db.session.add(new_staff)
     db.session.commit()
 

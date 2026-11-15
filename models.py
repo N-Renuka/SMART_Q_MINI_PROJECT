@@ -22,6 +22,10 @@ class Token(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     service = db.Column(db.String(100), nullable=False)
 
+    # Institution selected by the customer
+    # Institution selected by the customer
+    industry = db.Column(db.String(100), nullable=True)
+    institution_name = db.Column(db.String(150), nullable=True)
     # Token statuses:
     # WAITING, SERVING, READY, COMPLETED, REMOVED
     status = db.Column(db.String(20), default="WAITING", nullable=False)
@@ -30,6 +34,8 @@ class Token(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now)
     turn_time = db.Column(db.DateTime)
     ready_deadline = db.Column(db.DateTime)
+
+
 # =========================
 # STAFF MODEL
 # =========================
@@ -49,6 +55,9 @@ class Staff(db.Model):
     # Industry and job role
     industry = db.Column(db.String(100), nullable=False)
     work_role = db.Column(db.String(100), nullable=False)
+
+    # Institution name registered by staff
+    institution_name = db.Column(db.String(150), nullable=True)
 
     # Login password
     password = db.Column(db.String(255), nullable=False)

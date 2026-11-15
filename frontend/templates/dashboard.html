@@ -13,22 +13,39 @@
     <a href="{{ url_for('home') }}" class="logo">SMART <span>Q</span></a>
     <nav>
         <a href="{{ url_for('home') }}">Home</a>
-<a href="{{ url_for('booking') }}">Book Token</a>
+        <a href="{{ url_for('booking') }}">Book Token</a>
         <button class="link-button" id="logoutButton">Logout</button>
     </nav>
 </header>
 
 <main class="dashboard-container">
+
     <div class="dashboard-heading">
         <div>
             <p class="eyebrow">SMART Q DASHBOARD</p>
             <h1 id="welcomeMessage">Welcome!</h1>
             <p class="muted">Here is your queue information.</p>
         </div>
-        <a href="{{ url_for('booking') }}" class="btn primary">Book New Token</a>
+
+        <a href="{{ url_for('booking') }}" class="btn primary">
+            Book New Token
+        </a>
     </div>
 
+    <!-- CURRENTLY SERVING TOKEN -->
+    <section class="status-card">
+        <h2>Currently Serving</h2>
+
+        <div class="dashboard-card token-card">
+            <p class="muted">Current Token Number</p>
+            <h2 id="activeTokenNumber">No token being served</h2>
+            <p id="activeTokenService">Waiting for the next customer</p>
+        </div>
+    </section>
+
+    <!-- CUSTOMER TOKEN INFORMATION -->
     <section class="dashboard-grid">
+
         <article class="dashboard-card token-card">
             <p class="muted">Your Token Number</p>
             <h2 id="tokenNumber">Not booked</h2>
@@ -44,46 +61,71 @@
         <article class="dashboard-card">
             <p class="muted">Estimated Waiting Time</p>
             <h2 id="waitTime">--</h2>
-            <p>Illustrative demo value</p>
+            <p>Estimated from service durations</p>
         </article>
+
     </section>
 
+    <!-- QUEUE STATUS -->
+    <section class="status-card">
 
-<section class="status-card">
-    <h2>Queue Status</h2>
+        <h2>Queue Status</h2>
 
-    <p id="queueStatus">Waiting for your turn...</p>
+        <p id="queueStatus">Waiting for your turn...</p>
 
-    <div class="ready-panel">
-        <h3 id="readyTitle">Your turn has not arrived yet</h3>
+        <div class="ready-panel">
 
-        <p id="readyDescription">
-            You will receive a notification before your turn.
-        </p>
+            <h3 id="readyTitle">Your turn has not arrived yet</h3>
 
-        <div id="countdown" class="countdown">02:00</div>
+            <p id="readyDescription">
+                You will receive a notification before your turn.
+            </p>
 
-        <button id="readyButton"
+            <div id="countdown" class="countdown">02:00</div>
+
+            <button
+                id="readyButton"
                 class="btn primary full-width"
                 disabled>
-            I'm Ready
+                I'm Ready
+            </button>
+
+        </div>
+
+        <p id="dashboardMessage" class="form-message"></p>
+
+        <!-- NOTIFICATION PREFERENCE -->
+        <div class="notification-settings">
+
+            <h3>Notification Preferences</h3>
+
+            <label for="notificationMinutes">
+                Notify me before my turn:
+            </label>
+
+            <select id="notificationMinutes">
+                <option value="5">5 minutes before</option>
+                <option value="10" selected>10 minutes before</option>
+                <option value="20">20 minutes before</option>
+            </select>
+
+            <p class="muted">
+                Choose when you want to receive a reminder.
+            </p>
+
+        </div>
+
+        <button class="btn secondary" id="notifyButton">
+            Enable Notifications
         </button>
-    </div>
 
-    <p id="dashboardMessage" class="form-message"></p>
 
-    <button class="btn secondary" id="notifyButton">
-        Enable Notifications
-    </button>
-
-    <button class="btn secondary" id="voiceButton">
-        Enable Voice Alerts
-    </button>
-</section>
+    </section>
 
 </main>
 
 <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
 </body>
 </html>

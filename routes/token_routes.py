@@ -1,16 +1,19 @@
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from datetime import datetime
 import math
 
 from database import db
-from models import Token
+from models import Token, Staff
 
 from services.queue_service import (
     get_queue,
     serve_next_token,
     remove_expired_tokens,
-    complete_token
+    complete_token,
+    get_service_duration,
+    start_next_token,
+    apply_institution_filter
 )
 
 from services.location_service import (
@@ -19,6 +22,32 @@ from services.location_service import (
 )
 
 token_bp = Blueprint("token", __name__)
+
+
+# =========================
+# STAFF SESSION HELPER
+# =========================
+
+def get_logged_in_staff():
+
+    if not session.get("staff_logged_in"):
+        return None
+
+    staff_id = session.get("staff_user_id")
+
+    if not staff_id:
+        return None
+
+    return db.session.get(Staff, staff_id)
+
+
+def staff_has_institution(staff):
+
+    return bool(
+        staff
+        and staff.institution_name
+        and staff.industry
+    )
 
 
 # =========================
@@ -34,9 +63,12 @@ def book_token():
     user_id = data.get("user_id")
     emergency = data.get("emergency", False)
 
-    if not service or not user_id:
+    industry = (data.get("industry") or "").strip()
+    institution_name = (data.get("institution_name") or "").strip()
+
+    if not service or not user_id or not industry or not institution_name:
         return jsonify({
-            "error": "service and user_id are required"
+            "error": "Service, user ID, industry and institution name are required."
         }), 400
 
     last_token = Token.query.order_by(Token.id.desc()).first()
@@ -53,7 +85,9 @@ def book_token():
         token_number=token_number,
         user_id=user_id,
         service=service,
-        emergency=emergency
+        emergency=emergency,
+        industry=industry,
+        institution_name=institution_name
     )
 
     db.session.add(new_token)
@@ -63,15 +97,16 @@ def book_token():
         "message": "Token booked successfully",
         "token_number": token_number,
         "service": service,
+        "industry": industry,
+        "institution_name": institution_name,
         "status": "WAITING",
         "emergency": emergency
     }), 201
 
 
 # =========================
-# LIVE QUEUE
+# CUSTOMER LIVE QUEUE
 # =========================
-
 
 @token_bp.route("/queue", methods=["GET"])
 def queue():
@@ -82,11 +117,12 @@ def queue():
 
     active_token = Token.query.filter(
         Token.status.in_(["SERVING", "READY"])
-    ).first()
+    ).order_by(Token.turn_time.asc()).first()
 
     active_data = None
 
     if active_token:
+
         remaining_seconds = 0
 
         if active_token.status == "SERVING" and active_token.ready_deadline:
@@ -101,6 +137,10 @@ def queue():
             "token_number": active_token.token_number,
             "service": active_token.service,
             "status": active_token.status,
+            "emergency": active_token.emergency,
+            "estimated_service_minutes": get_service_duration(
+                active_token.service
+            ),
             "ready_seconds_remaining": remaining_seconds
         }
 
@@ -110,19 +150,104 @@ def queue():
     }), 200
 
 
+# =========================
+# STAFF INSTITUTION QUEUE
+# =========================
+
+@token_bp.route("/staff/queue", methods=["GET"])
+def staff_queue():
+
+    staff = get_logged_in_staff()
+
+    if not staff:
+        return jsonify({
+            "error": "Please log in as staff."
+        }), 401
+
+    if not staff_has_institution(staff):
+        return jsonify({
+            "error": "Your staff account has no registered institution."
+        }), 400
+
+    institution_name = staff.institution_name
+    industry = staff.industry
+
+    remove_expired_tokens(institution_name, industry)
+
+    queue_data = get_queue(institution_name, industry)
+
+    active_query = Token.query.filter(
+        Token.status.in_(["SERVING", "READY"])
+    )
+
+    active_query = apply_institution_filter(
+        active_query,
+        institution_name,
+        industry
+    )
+
+    active_token = active_query.order_by(Token.turn_time.asc()).first()
+
+    active_data = None
+
+    if active_token:
+
+        remaining_seconds = 0
+
+        if active_token.status == "SERVING" and active_token.ready_deadline:
+            remaining_seconds = max(
+                0,
+                math.ceil(
+                    (active_token.ready_deadline - datetime.now()).total_seconds()
+                )
+            )
+
+        active_data = {
+            "token_number": active_token.token_number,
+            "service": active_token.service,
+            "status": active_token.status,
+            "emergency": active_token.emergency,
+            "estimated_service_minutes": get_service_duration(
+                active_token.service
+            ),
+            "ready_seconds_remaining": remaining_seconds
+        }
+
+    return jsonify({
+        "queue": queue_data,
+        "active_token": active_data,
+        "institution_name": institution_name,
+        "industry": industry
+    }), 200
+
 
 # =========================
-# START NEXT TOKEN
+# STAFF START NEXT TOKEN
 # =========================
 
 @token_bp.route("/serve-next", methods=["POST"])
 def serve_next():
 
-    token = serve_next_token()
+    staff = get_logged_in_staff()
+
+    if not staff:
+        return jsonify({
+            "message": "Please log in as staff."
+        }), 401
+
+    if not staff_has_institution(staff):
+        return jsonify({
+            "message": "Your staff account has no registered institution."
+        }), 400
+
+    token = serve_next_token(
+        staff.institution_name,
+        staff.industry
+    )
 
     if not token:
         return jsonify({
-            "message": "No waiting tokens or another token is active"
+            "message": "No waiting tokens for your institution, or another token is active."
         }), 404
 
     return jsonify({
@@ -138,7 +263,16 @@ def serve_next():
 @token_bp.route("/ready/<token_number>", methods=["POST"])
 def ready_confirmation(token_number):
 
-    remove_expired_tokens()
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
+
+    if not token:
+        return jsonify({
+            "error": "Token not found"
+        }), 404
+
+    remove_expired_tokens(token.institution_name, token.industry)
 
     token = Token.query.filter_by(
         token_number=token_number
@@ -165,9 +299,7 @@ def ready_confirmation(token_number):
         token.ready_deadline = None
         db.session.commit()
 
-        # Start the next waiting token.
-        from services.queue_service import start_next_token
-        start_next_token()
+        start_next_token(token.institution_name, token.industry)
 
         return jsonify({
             "error": "Two-minute response time expired. Your token was removed."
@@ -192,7 +324,23 @@ def ready_confirmation(token_number):
 @token_bp.route("/complete/<token_number>", methods=["POST"])
 def response_completed(token_number):
 
-    result, error = complete_token(token_number)
+    staff = get_logged_in_staff()
+
+    if not staff:
+        return jsonify({
+            "error": "Please log in as staff."
+        }), 401
+
+    if not staff_has_institution(staff):
+        return jsonify({
+            "error": "Your staff account has no registered institution."
+        }), 400
+
+    result, error = complete_token(
+        token_number,
+        staff.institution_name,
+        staff.industry
+    )
 
     if error:
         return jsonify({
@@ -213,8 +361,6 @@ def response_completed(token_number):
 @token_bp.route("/notification/<token_number>", methods=["GET"])
 def notification(token_number):
 
-    remove_expired_tokens()
-
     token = Token.query.filter_by(
         token_number=token_number
     ).first()
@@ -223,6 +369,12 @@ def notification(token_number):
         return jsonify({
             "error": "Token not found"
         }), 404
+
+    remove_expired_tokens(token.institution_name, token.industry)
+
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
 
     messages = {
         "WAITING": f"Your token {token.token_number} is waiting in the queue.",
@@ -303,8 +455,6 @@ def eta(token_number):
 @token_bp.route("/token/<token_number>", methods=["GET"])
 def get_token(token_number):
 
-    remove_expired_tokens()
-
     token = Token.query.filter_by(
         token_number=token_number
     ).first()
@@ -314,12 +464,21 @@ def get_token(token_number):
             "error": "Token not found"
         }), 404
 
+    remove_expired_tokens(token.institution_name, token.industry)
+
+    token = Token.query.filter_by(
+        token_number=token_number
+    ).first()
+
     position = None
     estimated_wait = 0
 
     if token.status == "WAITING":
 
-        waiting_tokens = get_queue()
+        waiting_tokens = get_queue(
+            token.institution_name,
+            token.industry
+        )
 
         for item in waiting_tokens:
             if item["token_number"] == token_number:

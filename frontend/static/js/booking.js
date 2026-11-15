@@ -384,20 +384,23 @@ if (submitButton) {
         // Prepare backend request
         const bookingData = {
 
-            user_id: userId,
+    user_id: userId,
 
-            industry: selectedIndustry,
-            category: selectedCategory,
-            service: service,
+    industry: selectedIndustry,
+    category: selectedCategory,
+    service: service,
 
-            location: location,
-            visit_date: visitDateValue,
-            starting_address: startingAddress,
+    // Institution selected by the customer
+    institution_name: location,
 
-            emergency: emergency,
+    location: location,
+    visit_date: visitDateValue,
+    starting_address: startingAddress,
 
-            ...outpassDetails
-        };
+    emergency: emergency,
+
+    ...outpassDetails
+};
 
         bookingMessage.textContent =
             "Connecting to SMART Q and booking your token...";
@@ -436,7 +439,7 @@ if (submitButton) {
 
                 industry: selectedIndustry,
                 category: selectedCategory,
-
+                institution_name: location,
                 location: location,
                 visitDate: visitDateValue,
 

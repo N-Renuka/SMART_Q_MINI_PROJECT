@@ -95,66 +95,119 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-});
-// =========================
-// STAFF REGISTRATION
-// =========================
 
-const staffRegisterForm = document.getElementById("staffRegisterForm");
+    // STAFF REGISTRATION
 
-staffRegisterForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
+    const staffRegisterForm =
+        document.getElementById("staffRegisterForm");
 
-    const name = document.getElementById("staffName").value.trim();
-    const email = document.getElementById("staffEmail").value.trim();
-    const phone = document.getElementById("staffPhone").value.trim();
-    const staffId = document.getElementById("staffId").value.trim();
-    const industry = document.getElementById("industry").value;
-    const workRole = document.getElementById("workRole").value;
-    const password = document.getElementById("staffPassword").value;
-    const confirmPassword = document.getElementById("confirmPassword").value;
+    staffRegisterForm.addEventListener("submit", async function (event) {
 
-    const message = document.getElementById("staffRegisterMessage");
+        event.preventDefault();
 
-    if (password !== confirmPassword) {
-        message.textContent = "Passwords do not match!";
-        return;
-    }
+        const name = document.getElementById("staffName").value.trim();
+        const email = document.getElementById("staffEmail").value.trim();
+        const phone = document.getElementById("staffPhone").value.trim();
+        const staffId = document.getElementById("staffId").value.trim();
 
-    try {
-        const response = await fetch("/staff-register", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                name: name,
-                email: email,
-                phone: phone,
-                staff_id: staffId,
-                industry: industry,
-                work_role: workRole,
-                password: password
-            })
-        });
+        const selectedIndustry = industrySelect.value;
 
-        const result = await response.json();
+const industryMap = {
+    "Government Office": "Government",
+    "College": "Outpass"
+};
 
-        if (response.ok) {
-            message.textContent = "Registration successful! Redirecting to login...";
-            message.style.color = "green";
+const industry = industryMap[selectedIndustry] || selectedIndustry;
 
-            setTimeout(function () {
-                window.location.href = "/staff-login";
-            }, 1500);
-        } else {
-            message.textContent = result.error || "Registration failed.";
+        const institutionName =
+            document.getElementById("institutionName").value.trim();
+
+        const workRole = workRoleSelect.value;
+
+        const password =
+            document.getElementById("staffPassword").value;
+
+        const confirmPassword =
+            document.getElementById("confirmPassword").value;
+
+        const message =
+            document.getElementById("staffRegisterMessage");
+
+
+        if (!institutionName) {
+            message.textContent = "Please enter your institution name.";
             message.style.color = "red";
+            return;
         }
 
-    } catch (error) {
-        message.textContent = "Unable to connect to server.";
-        message.style.color = "red";
-        console.error(error);
-    }
+        if (!industry || !workRole) {
+            message.textContent = "Please select your industry and work role.";
+            message.style.color = "red";
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            message.textContent = "Passwords do not match!";
+            message.style.color = "red";
+            return;
+        }
+
+        try {
+
+            const response = await fetch("/staff-register", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    name: name,
+                    email: email,
+                    phone: phone,
+                    staff_id: staffId,
+                    industry: industry,
+                    institution_name: institutionName,
+                    work_role: workRole,
+                    password: password
+
+                })
+
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+
+                message.textContent =
+                    "Registration successful! Redirecting to login...";
+
+                message.style.color = "green";
+
+                setTimeout(function () {
+                    window.location.href = "/staff-login";
+                }, 1500);
+
+            } else {
+
+                message.textContent =
+                    result.error || "Registration failed.";
+
+                message.style.color = "red";
+
+            }
+
+        } catch (error) {
+
+            message.textContent = "Unable to connect to server.";
+            message.style.color = "red";
+
+            console.error(error);
+
+        }
+
+    });
+
 });

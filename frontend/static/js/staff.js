@@ -7,7 +7,6 @@ let activeToken = null;
 let remainingSeconds = 0;
 
 document.addEventListener("DOMContentLoaded", function () {
-
     const callButton = document.getElementById("callNextButton");
     const completeButton = document.getElementById("completeButton");
 
@@ -16,15 +15,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     loadStaffQueue();
 
-    // Check the queue regularly, including token expiry.
     staffRefreshTimer = setInterval(loadStaffQueue, 2000);
 });
 
-
 async function loadStaffQueue() {
-
     try {
-        const response = await fetch(`${STAFF_API}/queue`);
+        const response = await fetch(`${STAFF_API}/staff/queue`, {
+            credentials: "same-origin"
+        });
+
         const data = await response.json();
 
         if (!response.ok) {
@@ -39,9 +38,7 @@ async function loadStaffQueue() {
     }
 }
 
-
 function displayWaitingQueue(queue) {
-
     const queueList = document.getElementById("queueList");
 
     document.getElementById("waitingCount").textContent = queue.length;
@@ -60,13 +57,11 @@ function displayWaitingQueue(queue) {
     queueList.innerHTML = "";
 
     queue.forEach(token => {
-
         const item = document.createElement("div");
         item.className = "queue-item";
 
         const details = document.createElement("span");
-        details.textContent =
-            `${token.token_number} - ${token.service}`;
+        details.textContent = `${token.token_number} - ${token.service}`;
 
         const priority = document.createElement("strong");
         priority.textContent =
@@ -79,9 +74,7 @@ function displayWaitingQueue(queue) {
     });
 }
 
-
 function displayActiveToken(token) {
-
     const currentToken = document.getElementById("currentToken");
     const currentService = document.getElementById("currentService");
     const currentStatus = document.getElementById("currentStatus");
@@ -89,7 +82,6 @@ function displayActiveToken(token) {
     const completeButton = document.getElementById("completeButton");
 
     if (!token) {
-
         activeToken = null;
 
         currentToken.textContent = "No Active Token";
@@ -100,7 +92,6 @@ function displayActiveToken(token) {
         completeButton.disabled = true;
 
         stopCountdown();
-
         return;
     }
 
@@ -113,7 +104,6 @@ function displayActiveToken(token) {
     callButton.disabled = true;
 
     if (token.status === "SERVING") {
-
         completeButton.disabled = true;
 
         if (countdownTimer === null) {
@@ -121,24 +111,19 @@ function displayActiveToken(token) {
         }
 
     } else if (token.status === "READY") {
-
         stopCountdown();
         completeButton.disabled = false;
-
     }
 }
 
-
 async function callNextToken() {
-
     const callButton = document.getElementById("callNextButton");
-
     callButton.disabled = true;
 
     try {
-
         const response = await fetch(`${STAFF_API}/serve-next`, {
-            method: "POST"
+            method: "POST",
+            credentials: "same-origin"
         });
 
         const data = await response.json();
@@ -147,40 +132,31 @@ async function callNextToken() {
             throw new Error(data.message || "Unable to call next token.");
         }
 
-        showMessage(
-            "Now serving token " + data.token.token_number
-        );
-
+        showMessage("Now serving token " + data.token.token_number);
         await loadStaffQueue();
 
     } catch (error) {
-
         showMessage(error.message);
 
     } finally {
-
-        callButton.disabled = false;
         await loadStaffQueue();
     }
 }
 
-
 async function completeCurrentToken() {
-
     if (!activeToken || activeToken.status !== "READY") {
         return;
     }
 
     const completeButton = document.getElementById("completeButton");
-
     completeButton.disabled = true;
 
     try {
-
         const response = await fetch(
             `${STAFF_API}/complete/${encodeURIComponent(activeToken.token_number)}`,
             {
-                method: "POST"
+                method: "POST",
+                credentials: "same-origin"
             }
         );
 
@@ -198,29 +174,23 @@ async function completeCurrentToken() {
                 data.next_token.token_number
             );
         } else {
-            showMessage(
-                "Service completed. No more waiting tokens."
-            );
+            showMessage("Service completed. No more waiting tokens.");
         }
 
         await loadStaffQueue();
 
     } catch (error) {
-
         showMessage(error.message);
         await loadStaffQueue();
     }
 }
 
-
 function startCountdown(seconds) {
-
     remainingSeconds = Math.max(0, Number(seconds) || 0);
 
     updateCountdown();
 
     countdownTimer = setInterval(function () {
-
         remainingSeconds--;
 
         updateCountdown();
@@ -230,13 +200,10 @@ function startCountdown(seconds) {
             showMessage("Response time expired. Checking next token...");
             loadStaffQueue();
         }
-
     }, 1000);
 }
 
-
 function updateCountdown() {
-
     const countdown = document.getElementById("currentCountdown");
 
     const minutes = Math.floor(remainingSeconds / 60);
@@ -247,9 +214,7 @@ function updateCountdown() {
         String(seconds).padStart(2, "0");
 }
 
-
 function stopCountdown() {
-
     clearInterval(countdownTimer);
 
     countdownTimer = null;
@@ -258,8 +223,6 @@ function stopCountdown() {
     document.getElementById("currentCountdown").textContent = "--:--";
 }
 
-
 function showMessage(message) {
-
     document.getElementById("staffMessage").textContent = message;
 }
