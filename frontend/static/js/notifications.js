@@ -1,9 +1,9 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    const currentUser = JSON.parse(
-        localStorage.getItem("smartqCurrentUser") || "null"
-    );
+  const currentUser = JSON.parse(
+    sessionStorage.getItem("smartqCurrentUser") || "null"
+);
 
     if (!currentUser) {
         window.location.href = "/login";

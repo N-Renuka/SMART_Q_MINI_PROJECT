@@ -113,7 +113,11 @@
         <a href="{{ url_for('register') }}" class="btn primary">Get Started</a>
     </div>
 </section>
+<video autoplay muted loop playsinline class="background-video">
+    <source src="{{ url_for('static', filename='videos/smartq-background.mp4') }}" type="video/mp4">
+</video>
 
+<div class="video-overlay"></div>
 <footer>
     <h3>SMART Q</h3>
     <p>Smart Queue Management System</p>

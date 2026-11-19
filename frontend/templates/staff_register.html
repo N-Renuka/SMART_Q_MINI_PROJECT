@@ -8,7 +8,25 @@
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .service-help {
+            font-size: 13px;
+            color: #64748b;
+            margin: 5px 0 10px;
+        }
+
+        #assignedServices {
+            min-height: 180px;
+            padding: 10px;
+        }
+
+        #assignedServices option {
+            padding: 7px;
+        }
+    </style>
 </head>
+
 <body>
 
 <header class="navbar">
@@ -40,18 +58,16 @@
             <option value="">Choose your industry</option>
             <option value="Hospital">Hospital</option>
             <option value="Bank">Bank</option>
-            <option value="College">College</option>
-            <option value="Government Office">Government Office</option>
-            <option value="Post Office">Post Office</option>
-            <option value="Railway Station">Railway Station</option>
-            <option value="Other">Other</option>
+            <option value="Government">Government Office</option>
+            <option value="Outpass">College / University</option>
         </select>
 
         <label for="institutionName">Institution Name</label>
+
         <input
             type="text"
             id="institutionName"
-            placeholder="Enter your bank / hospital / institution name"
+            placeholder="Enter your institution name"
             maxlength="150"
             required
         >
@@ -62,30 +78,80 @@
             <option value="">First select your industry</option>
         </select>
 
+        <label for="assignedServices">Select Assigned Services</label>
+
+        <p class="service-help">
+            Hold Ctrl (Windows) or Command (Mac) to select multiple services.
+        </p>
+
+        <select id="assignedServices" multiple size="8" required disabled>
+            <option value="">First select your industry</option>
+        </select>
+
         <label for="staffName">Staff Name</label>
-        <input type="text" id="staffName"
-               placeholder="Enter your full name" required>
+
+        <input
+            type="text"
+            id="staffName"
+            placeholder="Enter your full name"
+            maxlength="100"
+            required
+        >
 
         <label for="staffEmail">Email Address</label>
-        <input type="email" id="staffEmail"
-               placeholder="Enter your email" required>
+
+        <input
+            type="email"
+            id="staffEmail"
+            placeholder="Enter your email"
+            maxlength="254"
+            autocomplete="email"
+            required
+        >
 
         <label for="staffPhone">Phone Number</label>
-        <input type="tel" id="staffPhone"
-               placeholder="Enter your phone number"
-               pattern="[0-9]{10}" maxlength="10" required>
+
+        <input
+            type="tel"
+            id="staffPhone"
+            placeholder="Enter 10-digit mobile number"
+            pattern="[6-9][0-9]{9}"
+            minlength="10"
+            maxlength="10"
+            inputmode="numeric"
+            title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9."
+            autocomplete="tel"
+            required
+        >
 
         <label for="staffId">Staff ID</label>
-        <input type="text" id="staffId"
-               placeholder="Enter your official staff ID" required>
+
+        <input
+            type="text"
+            id="staffId"
+            placeholder="Enter your official staff ID"
+            required
+        >
 
         <label for="staffPassword">Password</label>
-        <input type="password" id="staffPassword"
-               placeholder="Create a password" minlength="8" required>
+
+        <input
+            type="password"
+            id="staffPassword"
+            placeholder="Create a password"
+            minlength="8"
+            required
+        >
 
         <label for="confirmPassword">Confirm Password</label>
-        <input type="password" id="confirmPassword"
-               placeholder="Confirm your password" minlength="8" required>
+
+        <input
+            type="password"
+            id="confirmPassword"
+            placeholder="Confirm your password"
+            minlength="8"
+            required
+        >
 
         <button type="submit" class="btn primary full-width">
             Register as Staff

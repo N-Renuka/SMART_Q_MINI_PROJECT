@@ -66,6 +66,21 @@
 
     </section>
 
+    <!-- EMERGENCY VERIFICATION STATUS -->
+    <section class="status-card" id="emergencyVerificationCard" hidden>
+
+        <h2>Medical Certificate Verification</h2>
+
+        <h3 id="emergencyVerificationStatus">
+            Waiting for verification
+        </h3>
+
+        <p id="emergencyVerificationMessage">
+            Your medical certificate is awaiting hospital staff review.
+        </p>
+
+    </section>
+
     <!-- QUEUE STATUS -->
     <section class="status-card">
 
@@ -119,12 +134,10 @@
             Enable Notifications
         </button>
 
-
     </section>
 
 </main>
 
-<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 
 </body>

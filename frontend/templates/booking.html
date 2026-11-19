@@ -12,8 +12,8 @@
 <header class="navbar">
     <a href="index.html" class="logo">SMART <span>Q</span></a>
     <nav>
-       <a href="{{ url_for('home') }}">Home</a>
-       <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
         <a href="{{ url_for('login') }}">Login</a>
     </nav>
 </header>
@@ -96,10 +96,38 @@
                     placeholder="Explain your reason"></textarea>
             </div>
 
-            <label class="check-label" id="emergencySection">
-                <input type="checkbox" id="emergency">
-                Request emergency priority (subject to authorization)
-            </label>
+            <!-- HOSPITAL EMERGENCY REQUEST -->
+            <div id="emergencySection" hidden>
+
+                <label class="check-label">
+                    <input type="checkbox" id="emergency">
+                    Request emergency priority
+                </label>
+
+                <div id="medicalCertificateSection" hidden>
+                    <h3>Medical Certificate Verification</h3>
+
+                    <p class="muted">
+                        Upload your medical certificate for staff verification.
+                        Emergency priority will be granted only after approval.
+                    </p>
+
+                    <label for="medicalCertificate">
+                        Upload medical certificate (PDF, JPG or PNG)
+                    </label>
+
+                    <input
+                        type="file"
+                        id="medicalCertificate"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                    >
+
+                    <p class="muted">
+                        Your certificate will be visible to authorized hospital staff.
+                    </p>
+                </div>
+
+            </div>
 
             <button type="submit" class="btn primary full-width">
                 Generate My Token

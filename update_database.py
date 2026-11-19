@@ -1,43 +1,53 @@
+from sqlalchemy import inspect, text
 from app import app
 from database import db
 
 
-with app.app_context():
+def update_token_table():
 
-    with db.engine.begin() as connection:
+    new_columns = {
+        "category": "VARCHAR(100)",
+        "visit_date": "VARCHAR(20)",
+        "starting_address": "VARCHAR(250)",
+        "destination": "VARCHAR(250)",
+        "departure_time": "VARCHAR(20)",
+        "return_time": "VARCHAR(20)",
+        "outpass_reason": "VARCHAR(500)"
+    }
 
-        # Check and update STAFF table
-        staff_columns = [
-            row[1] for row in
-            connection.exec_driver_sql(
-                "PRAGMA table_info(staff)"
-            ).fetchall()
-        ]
+    with app.app_context():
 
-        if "institution_name" not in staff_columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE staff ADD COLUMN institution_name VARCHAR(150)"
-            )
-            print("Staff institution_name column added.")
+        inspector = inspect(db.engine)
 
-        # Check and update TOKEN table
-        token_columns = [
-            row[1] for row in
-            connection.exec_driver_sql(
-                "PRAGMA table_info(token)"
-            ).fetchall()
-        ]
+        if "token" not in inspector.get_table_names():
+            db.create_all()
+            inspector = inspect(db.engine)
 
-        if "institution_name" not in token_columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE token ADD COLUMN institution_name VARCHAR(150)"
-            )
-            print("Token institution_name column added.")
+        existing_columns = {
+            column["name"]
+            for column in inspector.get_columns("token")
+        }
 
-        if "industry" not in token_columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE token ADD COLUMN industry VARCHAR(100)"
-            )
-            print("Token industry column added.")
+        for column_name, column_type in new_columns.items():
 
-    print("Database update completed successfully!")
+            if column_name not in existing_columns:
+
+                db.session.execute(
+                    text(
+                        f"ALTER TABLE token ADD COLUMN "
+                        f"{column_name} {column_type}"
+                    )
+                )
+
+                print(f"Added column: {column_name}")
+
+            else:
+                print(f"Already exists: {column_name}")
+
+        db.session.commit()
+
+        print("\nDatabase update completed successfully!")
+
+
+if __name__ == "__main__":
+    update_token_table()
