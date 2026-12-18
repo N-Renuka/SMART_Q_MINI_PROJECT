@@ -31,19 +31,45 @@ def get_service_duration(service):
 
 def get_remaining_service_minutes(token):
     duration = get_service_duration(token.service)
+    now = datetime.now()
 
-    if not token.turn_time:
-        return duration
+    # Customer has been called but has not confirmed readiness.
+    # Include the remaining response time and full service duration.
+    if token.status == "SERVING" and not token.service_started_at:
 
-    expected_end_time = token.turn_time + timedelta(
-        minutes=duration
-    )
+        remaining_response_minutes = 0
 
-    remaining_seconds = (
-        expected_end_time - datetime.now()
-    ).total_seconds()
+        if token.ready_deadline:
+            remaining_seconds = (
+                token.ready_deadline - now
+            ).total_seconds()
 
-    return max(0, math.ceil(remaining_seconds / 60))
+            remaining_response_minutes = max(
+                0,
+                math.ceil(remaining_seconds / 60)
+            )
+
+        return remaining_response_minutes + duration
+
+    # Customer has confirmed readiness.
+    # Calculate remaining time from the actual service start.
+    if token.service_started_at:
+        expected_end_time = (
+            token.service_started_at
+            + timedelta(minutes=duration)
+        )
+
+        remaining_seconds = (
+            expected_end_time - now
+        ).total_seconds()
+
+        return max(
+            0,
+            math.ceil(remaining_seconds / 60)
+        )
+
+    # Fallback for older active tokens.
+    return duration
 
 
 def apply_institution_filter(
@@ -179,7 +205,9 @@ def get_queue(
             "estimated_wait_minutes": waiting_time
         })
 
-        waiting_time += get_service_duration(token.service)
+        waiting_time += get_service_duration(
+            token.service
+        )
 
     return queue
 
@@ -231,6 +259,10 @@ def start_next_token(
 
     next_token.status = "SERVING"
     next_token.turn_time = now
+
+    # Reset service start until the customer confirms readiness.
+    next_token.service_started_at = None
+
     next_token.ready_deadline = now + timedelta(
         minutes=RESPONSE_TIME_MINUTES
     )
@@ -302,7 +334,10 @@ def complete_token(
             if item and item.strip()
         }
 
-        if (token.service or "").strip().lower() not in allowed:
+        if (
+            (token.service or "").strip().lower()
+            not in allowed
+        ):
             return None, "This service is not assigned to you"
 
     if service and (
@@ -357,7 +392,10 @@ def remove_expired_tokens(
     now = datetime.now()
 
     for token in tokens:
-        if token.ready_deadline and now >= token.ready_deadline:
+        if (
+            token.ready_deadline
+            and now >= token.ready_deadline
+        ):
             token.status = "REMOVED"
             token.ready_deadline = None
             removed_count += 1

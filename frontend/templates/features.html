@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+
+<html lang="en"> <head>     <meta charset="UTF-8">     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>SMART Q | Features</title>
+
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}">
+
+
+</head>
+<style>
+    /* FEATURES GRID - 2 TOP + 2 BOTTOM */
+
+body.features-page .feature-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 25px !important;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    body.features-page .feature-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+/* FEATURES PAGE - TEXT VISIBILITY */
+
+body.features-page .section-heading {
+    opacity: 1 !important;
+    visibility: visible !important;
+    filter: none !important;
+}
+
+body.features-page .section-heading .eyebrow {
+    color: #38d9f5 !important;
+    opacity: 1 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+}
+
+body.features-page .section-heading h2 {
+    color: #ffffff !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    font-size: 32px !important;
+    font-weight: 700 !important;
+    text-shadow: none !important;
+}
+
+body.features-page .section-heading p {
+    color: #e0eaf5 !important;
+    opacity: 1 !important;
+    font-size: 17px !important;
+    text-shadow: none !important;
+}
+
+body.features-page .feature-card h3 {
+    color: #123456 !important;
+    opacity: 1 !important;
+}
+
+body.features-page .feature-card p {
+    color: #526477 !important;
+    opacity: 1 !important;
+}
+</style>
+<body class="home-page features-page">
+
+<!-- NAVBAR -->
+
+<header class="navbar">
+
+<a href="{{ url_for('home') }}" class="logo">
+    SMART <span>Q</span>
+</a>
+
+<nav>
+    <a href="{{ url_for('home') }}">Home</a>
+    <a href="{{ url_for('features') }}">Features</a>
+    <a href="{{ url_for('about') }}">About</a>
+
+    <a href="{{ url_for('login') }}" class="nav-button">Login</a>
+
+    <a href="{{ url_for('register') }}" class="nav-button primary">
+        Register
+    </a>
+
+    <a href="{{ url_for('staff_register_page') }}">
+        Staff Register
+    </a>
+</nav>
+
+
+</header>
+
+<!-- FEATURES PAGE -->
+
+<section class="section">
+
+<div class="section-heading">
+
+    <p class="eyebrow">SMART Q FEATURES</p>
+
+    <h2>Powerful Features for Smarter Queues</h2>
+
+    <p>
+        Experience a faster, smarter and more convenient
+        queue management system.
+    </p>
+
+</div>
+
+
+
+<div class="feature-grid">
+
+    <article class="feature-card">
+
+        <div class="feature-icon">🎫</div>
+
+        <h3>Online Token Booking</h3>
+
+        <p>
+            Book your digital token online without standing
+            in long queues. Save time and enjoy convenient booking.
+        </p>
+
+    </article>
+
+
+    <article class="feature-card">
+
+        <div class="feature-icon">📊</div>
+
+        <h3>Live Queue Tracking</h3>
+
+        <p>
+            Track your current token position and estimated
+            waiting time through the system.
+        </p>
+
+    </article>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <article class="feature-card">
+
+        <div class="feature-icon">🔔</div>
+
+        <h3>Advance Notifications</h3>
+
+        <p>
+            Receive notifications before your turn arrives
+            so you can prepare and avoid unnecessary waiting.
+        </p>
+
+    </article>
+
+
+    <article class="feature-card">
+
+        <div class="feature-icon">⚡</div>
+
+        <h3>Priority Handling</h3>
+
+        <p>
+            Support authorized emergency cases through
+            priority-based queue handling.
+        </p>
+
+    </article>
+
+</div>
+
+
+</section>
+
+<!-- FOOTER -->
+
+<footer>
+
+
+<h3>SMART Q</h3>
+
+<p>Smart Queue Management System</p>
+
+<p>© 2026 SMART Q. All rights reserved.</p>
+
+
+</footer>
+
+</body>
+</html>

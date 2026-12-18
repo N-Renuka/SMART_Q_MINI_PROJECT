@@ -1,6 +1,7 @@
-.idea/
-.venv/
+venv/
+.env
 __pycache__/
 *.pyc
-smartq.db
-.env
+.pytest_cache/
+.DS_Store
+*.db

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+
+<html lang="en"> <head>     <meta charset="UTF-8">     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+
+<title>SMART Q | About Us</title>
+
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}">
+
+
+</head>
+
+<body class="home-page">
+
+<!-- NAVBAR -->
+
+<header class="navbar">
+
+
+<a href="{{ url_for('home') }}" class="logo">
+    SMART <span>Q</span>
+</a>
+
+<nav>
+    <a href="{{ url_for('home') }}">Home</a>
+    <a href="{{ url_for('features') }}">Features</a>
+    <a href="{{ url_for('about') }}">About</a>
+
+    <a href="{{ url_for('login') }}" class="nav-button">Login</a>
+
+    <a href="{{ url_for('register') }}" class="nav-button primary">
+        Register
+    </a>
+
+    <a href="{{ url_for('staff_register_page') }}">
+        Staff Register
+    </a>
+</nav>
+
+</header>
+
+<!-- ABOUT PAGE -->
+
+<section class="section about">
+
+
+<div>
+
+    <p class="eyebrow">ABOUT SMART Q</p>
+
+    <h2>A Better Way to Manage Waiting Time</h2>
+
+    <p>
+        SMART Q is a Smart Queue Management System designed
+        to reduce unnecessary waiting time and improve service
+        efficiency.
+    </p>
+
+    <p>
+        Traditional queue systems often require customers
+        to wait in long physical lines without knowing their
+        exact turn or waiting time.
+    </p>
+
+    <p>
+        SMART Q provides a digital solution that allows users
+        to book tokens online, track their queue position
+        and receive notifications before their turn arrives.
+    </p>
+
+    <br>
+
+    <h2>Our Mission</h2>
+
+    <p>
+        Our mission is to make queue management smarter,
+        faster and more convenient by reducing waiting time
+        and improving the overall service experience.
+    </p>
+
+    <br>
+
+    <h2>Our Vision</h2>
+
+    <p>
+        To create a convenient digital environment where
+        customers and service providers can manage queues
+        efficiently through smart technology.
+    </p>
+
+    <br>
+
+    <h2>Why SMART Q?</h2>
+
+    <p>
+        SMART Q focuses on saving time, improving customer
+        convenience, providing better queue visibility
+        and making service management more efficient.
+    </p>
+
+    <br>
+
+    <a href="{{ url_for('register') }}" class="btn primary">
+        Get Started
+    </a>
+
+</div>
+
+
+</section>
+
+<!-- FOOTER -->
+
+<footer>
+
+
+<h3>SMART Q</h3>
+
+<p>Smart Queue Management System</p>
+
+<p>© 2026 SMART Q. All rights reserved.</p>
+
+
+</footer>
+
+</body>\</html>

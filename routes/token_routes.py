@@ -2,7 +2,9 @@
 import os
 import uuid
 import math
+import hashlib
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import (
     Blueprint, request, jsonify, session, current_app, send_file
@@ -10,7 +12,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from database import db
-from models import Token, Staff, User
+from models import Token, Staff, User, CustomerAuthToken
 
 from services.queue_service import (
     get_queue,
@@ -46,7 +48,6 @@ def parse_boolean(value):
 def get_booking_data():
     if request.is_json:
         return request.get_json(silent=True) or {}
-
     return request.form
 
 
@@ -76,7 +77,6 @@ def validate_coordinate(value, minimum, maximum):
 
 
 def validate_certificate_content(content, extension):
-
     if extension == "pdf":
         return content.startswith(b"%PDF-")
 
@@ -84,38 +84,68 @@ def validate_certificate_content(content, extension):
         return content.startswith(b"\xff\xd8\xff")
 
     if extension == "png":
-        return content.startswith(
-            b"\x89PNG\r\n\x1a\n"
-        )
+        return content.startswith(b"\x89PNG\r\n\x1a\n")
 
     return False
+
+
+def parse_outpass_datetime(value):
+    """
+    Accept datetime-local values such as:
+    2026-12-18T10:30
+
+    Also accepts the older HH:MM format for compatibility.
+    """
+    if value is None:
+        return None
+
+    value = str(value).strip()
+
+    for date_format in ("%Y-%m-%dT%H:%M", "%H:%M"):
+        try:
+            return datetime.strptime(value, date_format)
+        except ValueError:
+            continue
+
+    return None
+
 
 # =========================================
 # CUSTOMER AUTHENTICATION HELPERS
 # =========================================
 
 def get_logged_in_customer():
+    """Authenticate customers using the current tab's Bearer token."""
 
-    if not session.get("customer_logged_in"):
+    authorization = request.headers.get("Authorization", "")
+
+    if not authorization.startswith("Bearer "):
         return None
 
-    customer_id = session.get("customer_user_id")
+    raw_token = authorization.split(" ", 1)[1].strip()
 
-    if not customer_id:
+    if not raw_token:
         return None
 
-    customer = db.session.get(User, customer_id)
+    token_hash = hashlib.sha256(
+        raw_token.encode("utf-8")
+    ).hexdigest()
 
-    if not customer:
-        session.pop("customer_logged_in", None)
-        session.pop("customer_user_id", None)
+    auth_record = CustomerAuthToken.query.filter_by(
+        token_hash=token_hash,
+        revoked_at=None
+    ).first()
+
+    if not auth_record:
         return None
 
-    return customer
+    if auth_record.expires_at <= datetime.now():
+        return None
+
+    return db.session.get(User, auth_record.user_id)
 
 
 def customer_can_access_token(customer, token):
-
     if not customer or not token:
         return False
 
@@ -133,7 +163,6 @@ def get_certificate_folder():
     )
 
     os.makedirs(folder, exist_ok=True)
-
     return folder
 
 
@@ -151,10 +180,7 @@ def save_medical_certificate(file):
     if extension not in ALLOWED_CERTIFICATE_EXTENSIONS:
         return None, "Only PDF, JPG, JPEG and PNG files are allowed."
 
-
     content = file.stream.read(MAX_CERTIFICATE_SIZE + 1)
-    if not validate_certificate_content(content, extension):
-        return None, "The uploaded file does not match its file type."
 
     if not content:
         return None, "The uploaded certificate is empty."
@@ -162,8 +188,10 @@ def save_medical_certificate(file):
     if len(content) > MAX_CERTIFICATE_SIZE:
         return None, "Certificate size must not exceed 5 MB."
 
-    filename = f"{uuid.uuid4().hex}.{extension}"
+    if not validate_certificate_content(content, extension):
+        return None, "The uploaded file does not match its file type."
 
+    filename = f"{uuid.uuid4().hex}.{extension}"
 
     full_path = os.path.join(
         get_certificate_folder(),
@@ -183,9 +211,7 @@ def save_medical_certificate(file):
 # STAFF HELPERS
 # =========================================
 
-
 def get_logged_in_staff():
-
     if not session.get("staff_logged_in"):
         return None
 
@@ -202,7 +228,6 @@ def get_logged_in_staff():
         return None
 
     return staff
-
 
 
 def staff_has_institution(staff):
@@ -248,10 +273,7 @@ def get_selected_staff_service(assigned_services):
         return assigned_services[0], None
 
     for assigned_service in assigned_services:
-        if (
-            assigned_service.strip().lower()
-            == selected_service.lower()
-        ):
+        if assigned_service.strip().lower() == selected_service.lower():
             return assigned_service, None
 
     return None, "You are not assigned to this service."
@@ -316,12 +338,11 @@ def get_active_token_data(active_token):
 
 
 # =========================================
-# BOOK TOKEN - CUSTOMER SESSION PROTECTED
+# BOOK TOKEN - CUSTOMER AUTHENTICATION
 # =========================================
 
 @token_bp.route("/book-token", methods=["POST"])
 def book_token():
-
     customer = get_logged_in_customer()
 
     if not customer:
@@ -350,10 +371,8 @@ def book_token():
     return_time = data.get("returnTime")
     outpass_reason = data.get("reason") or ""
 
-    # Use the authenticated customer's ID
     authenticated_user_id = customer.id
 
-    # If frontend sends a user ID, ensure it matches the session
     if user_id not in (None, ""):
         try:
             if int(user_id) != authenticated_user_id:
@@ -372,7 +391,6 @@ def book_token():
         )
     )
 
-    # Required fields
     if not all([
         validate_booking_text(service, 100, True),
         validate_booking_text(industry, 100, True),
@@ -389,11 +407,8 @@ def book_token():
     industry = industry.strip()
     institution_name = institution_name.strip()
 
-    # Optional text validation
     if not validate_booking_text(category, 100):
-        return jsonify({
-            "error": "Invalid category."
-        }), 400
+        return jsonify({"error": "Invalid category."}), 400
 
     if not validate_booking_text(starting_address, 250):
         return jsonify({
@@ -422,21 +437,42 @@ def book_token():
             "error": "Customer account not found."
         }), 404
 
-    # Visit date validation
     if visit_date:
         try:
-            datetime.strptime(
-                str(visit_date),
-                "%Y-%m-%d"
-            )
+            datetime.strptime(str(visit_date), "%Y-%m-%d")
         except (ValueError, TypeError):
             return jsonify({
                 "error": "Invalid visit date. Use YYYY-MM-DD format."
             }), 400
+    # =====================================
+# BANK BOOKING TIME AND HOLIDAY CHECK
+# =====================================
 
-    # Outpass validation
+if industry.lower() == "bank":
+
+    # Block Bank bookings from 4 PM onwards (India time)
+    india_time = datetime.now(ZoneInfo("Asia/Kolkata"))
+
+    if india_time.hour >= 16:
+        return jsonify({
+            "error": "Bank token booking is closed after 4:00 PM."
+        }), 400
+
+    # Bank holiday dates will be configured here.
+    BANK_HOLIDAYS = {
+        # Add dates in YYYY-MM-DD format.
+        # Example: "2026-12-25"
+    }
+
+    if str(visit_date) in BANK_HOLIDAYS:
+        return jsonify({
+            "error": "Bank services are unavailable on this holiday."
+        }), 400
+    # =====================================
+    # OUTPASS DATE AND TIME VALIDATION
+    # =====================================
+
     if industry.lower() == "outpass":
-
         if not all([
             destination,
             departure_time,
@@ -447,28 +483,21 @@ def book_token():
                 "error": "Please provide all outpass details."
             }), 400
 
-        try:
-            departure = datetime.strptime(
-                str(departure_time),
-                "%H:%M"
-            ).time()
+        departure = parse_outpass_datetime(departure_time)
+        returning = parse_outpass_datetime(return_time)
 
-            returning = datetime.strptime(
-                str(return_time),
-                "%H:%M"
-            ).time()
-
-        except (ValueError, TypeError):
+        if not departure or not returning:
             return jsonify({
-                "error": "Invalid outpass time format."
+                "error": "Invalid outpass date and time format."
             }), 400
 
         if returning <= departure:
             return jsonify({
-                "error": "Return time must be later than departure time."
+                "error": (
+                    "Return date and time must be later than departure."
+                )
             }), 400
 
-    # Emergency validation
     is_hospital = industry.lower() == "hospital"
 
     if not is_hospital:
@@ -480,44 +509,34 @@ def book_token():
     token_status = "WAITING"
 
     if is_hospital and emergency_requested:
-
-        certificate = request.files.get(
-            "medical_certificate"
-        )
+        certificate = request.files.get("medical_certificate")
 
         certificate_path, upload_error = (
             save_medical_certificate(certificate)
         )
 
         if upload_error:
-            return jsonify({
-                "error": upload_error
-            }), 400
+            return jsonify({"error": upload_error}), 400
 
         verification_status = "PENDING"
         token_status = "PENDING_VERIFICATION"
 
-    # Generate token number
     last_token = Token.query.order_by(
         Token.id.desc()
     ).first()
 
     if last_token:
         try:
-            last_number = int(
-                last_token.token_number[1:]
-            )
+            last_number = int(last_token.token_number[1:])
         except (ValueError, IndexError, TypeError):
             last_number = last_token.id
 
         new_number = last_number + 1
-
     else:
         new_number = 1
 
     token_number = f"A{new_number:03d}"
 
-    # Create token
     new_token = Token(
         token_number=token_number,
         user_id=authenticated_user_id,
@@ -574,9 +593,7 @@ def book_token():
             if os.path.exists(saved_file):
                 os.remove(saved_file)
 
-        current_app.logger.exception(
-            "Token booking failed"
-        )
+        current_app.logger.exception("Token booking failed")
 
         return jsonify({
             "error": "Unable to book token. Please try again."
@@ -587,31 +604,21 @@ def book_token():
 # HOSPITAL EMERGENCY REQUESTS
 # =========================================
 
-@token_bp.route(
-    "/staff/emergency-requests",
-    methods=["GET"]
-)
+@token_bp.route("/staff/emergency-requests", methods=["GET"])
 def pending_emergency_requests():
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "error": "Please log in as staff."
-        }), 401
+        return jsonify({"error": "Please log in as staff."}), 401
 
     if not is_hospital_staff(staff):
         return jsonify({
-            "error": (
-                "Only hospital staff can verify emergency requests."
-            )
+            "error": "Only hospital staff can verify emergency requests."
         }), 403
 
     if not staff_has_institution(staff):
         return jsonify({
-            "error": (
-                "Your staff account has no registered institution."
-            )
+            "error": "Your staff account has no registered institution."
         }), 400
 
     assigned_services = get_staff_services(staff)
@@ -628,9 +635,7 @@ def pending_emergency_requests():
         Token.emergency_requested.is_(True),
         Token.verification_status == "PENDING",
         Token.status == "PENDING_VERIFICATION"
-    ).order_by(
-        Token.created_at.asc()
-    ).all()
+    ).order_by(Token.created_at.asc()).all()
 
     return jsonify({
         "requests": [
@@ -640,9 +645,7 @@ def pending_emergency_requests():
                 "service": token.service,
                 "category": token.category,
                 "visit_date": token.visit_date,
-                "verification_status": (
-                    token.verification_status
-                ),
+                "verification_status": token.verification_status,
                 "certificate_url": (
                     f"/api/staff/emergency-certificate/{token.id}"
                 )
@@ -661,38 +664,27 @@ def pending_emergency_requests():
     methods=["GET"]
 )
 def view_emergency_certificate(token_id):
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "error": "Please log in as staff."
-        }), 401
+        return jsonify({"error": "Please log in as staff."}), 401
 
     if not is_hospital_staff(staff):
         return jsonify({
-            "error": (
-                "Only hospital staff can view certificates."
-            )
+            "error": "Only hospital staff can view certificates."
         }), 403
 
     token = db.session.get(Token, token_id)
 
     if not token or not staff_can_access_token(staff, token):
         return jsonify({
-            "error": (
-                "Certificate not found or access denied."
-            )
+            "error": "Certificate not found or access denied."
         }), 404
 
     if not token.medical_certificate:
-        return jsonify({
-            "error": "No certificate uploaded."
-        }), 404
+        return jsonify({"error": "No certificate uploaded."}), 404
 
-    filename = os.path.basename(
-        token.medical_certificate
-    )
+    filename = os.path.basename(token.medical_certificate)
 
     filepath = os.path.join(
         get_certificate_folder(),
@@ -700,9 +692,7 @@ def view_emergency_certificate(token_id):
     )
 
     if not os.path.isfile(filepath):
-        return jsonify({
-            "error": "Certificate file not found."
-        }), 404
+        return jsonify({"error": "Certificate file not found."}), 404
 
     extension = filename.rsplit(".", 1)[-1].lower()
 
@@ -728,19 +718,14 @@ def view_emergency_certificate(token_id):
 # =========================================
 
 def verify_emergency_request(token_id, approve):
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "error": "Please log in as staff."
-        }), 401
+        return jsonify({"error": "Please log in as staff."}), 401
 
     if not is_hospital_staff(staff):
         return jsonify({
-            "error": (
-                "Only hospital staff can verify emergency requests."
-            )
+            "error": "Only hospital staff can verify emergency requests."
         }), 403
 
     token = db.session.get(Token, token_id)
@@ -756,16 +741,13 @@ def verify_emergency_request(token_id, approve):
         or not token.emergency_requested
     ):
         return jsonify({
-            "error": (
-                "This emergency request has already been processed."
-            )
+            "error": "This emergency request has already been processed."
         }), 400
 
     if approve:
         token.emergency = True
         token.verification_status = "APPROVED"
         message = "Emergency priority approved."
-
     else:
         token.emergency = False
         token.verification_status = "REJECTED"
@@ -784,22 +766,15 @@ def verify_emergency_request(token_id, approve):
             "token_number": token.token_number,
             "status": token.status,
             "emergency": token.emergency,
-            "verification_status": (
-                token.verification_status
-            )
+            "verification_status": token.verification_status
         }), 200
 
     except Exception:
         db.session.rollback()
-
-        current_app.logger.exception(
-            "Emergency verification failed"
-        )
+        current_app.logger.exception("Emergency verification failed")
 
         return jsonify({
-            "error": (
-                "Unable to process emergency verification."
-            )
+            "error": "Unable to process emergency verification."
         }), 500
 
 
@@ -808,10 +783,7 @@ def verify_emergency_request(token_id, approve):
     methods=["POST"]
 )
 def approve_emergency(token_id):
-    return verify_emergency_request(
-        token_id,
-        True
-    )
+    return verify_emergency_request(token_id, True)
 
 
 @token_bp.route(
@@ -819,24 +791,16 @@ def approve_emergency(token_id):
     methods=["POST"]
 )
 def reject_emergency(token_id):
-    return verify_emergency_request(
-        token_id,
-        False
-    )
+    return verify_emergency_request(token_id, False)
 
 
 # =========================================
 # CUSTOMER LIVE QUEUE
-# Public queue information remains available
 # =========================================
 
 @token_bp.route("/queue", methods=["GET"])
 def queue():
-
-    institution_name = request.args.get(
-        "institution_name"
-    )
-
+    institution_name = request.args.get("institution_name")
     industry = request.args.get("industry")
     service = request.args.get("service")
 
@@ -869,9 +833,7 @@ def queue():
 
     return jsonify({
         "queue": queue_data,
-        "active_token": get_active_token_data(
-            active_token
-        )
+        "active_token": get_active_token_data(active_token)
     }), 200
 
 
@@ -881,19 +843,14 @@ def queue():
 
 @token_bp.route("/staff/queue", methods=["GET"])
 def staff_queue():
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "error": "Please log in as staff."
-        }), 401
+        return jsonify({"error": "Please log in as staff."}), 401
 
     if not staff_has_institution(staff):
         return jsonify({
-            "error": (
-                "Your staff account has no registered institution."
-            )
+            "error": "Your staff account has no registered institution."
         }), 400
 
     assigned_services = get_staff_services(staff)
@@ -903,14 +860,12 @@ def staff_queue():
             "error": "No services are assigned to your account."
         }), 400
 
-    selected_service, error = (
-        get_selected_staff_service(assigned_services)
+    selected_service, error = get_selected_staff_service(
+        assigned_services
     )
 
     if error:
-        return jsonify({
-            "error": error
-        }), 403
+        return jsonify({"error": error}), 403
 
     institution_name = staff.institution_name
     industry = staff.industry
@@ -947,9 +902,7 @@ def staff_queue():
 
     return jsonify({
         "queue": queue_data,
-        "active_token": get_active_token_data(
-            active_token
-        ),
+        "active_token": get_active_token_data(active_token),
         "institution_name": institution_name,
         "industry": industry,
         "assigned_services": assigned_services,
@@ -958,43 +911,34 @@ def staff_queue():
 
 
 # =========================================
-# STAFF START NEXT TOKEN - SERVICE SPECIFIC
+# STAFF START NEXT TOKEN
 # =========================================
 
 @token_bp.route("/serve-next", methods=["POST"])
 def serve_next():
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "message": "Please log in as staff."
-        }), 401
+        return jsonify({"message": "Please log in as staff."}), 401
 
     if not staff_has_institution(staff):
         return jsonify({
-            "message": (
-                "Your staff account has no registered institution."
-            )
+            "message": "Your staff account has no registered institution."
         }), 400
 
     assigned_services = get_staff_services(staff)
 
     if not assigned_services:
         return jsonify({
-            "message": (
-                "No services are assigned to your account."
-            )
+            "message": "No services are assigned to your account."
         }), 400
 
-    selected_service, error = (
-        get_selected_staff_service(assigned_services)
+    selected_service, error = get_selected_staff_service(
+        assigned_services
     )
 
     if error:
-        return jsonify({
-            "message": error
-        }), 403
+        return jsonify({"message": error}), 403
 
     token = serve_next_token(
         staff.institution_name,
@@ -1023,12 +967,8 @@ def serve_next():
 # CUSTOMER OWNERSHIP PROTECTED
 # =========================================
 
-@token_bp.route(
-    "/ready/<token_number>",
-    methods=["POST"]
-)
+@token_bp.route("/ready/<token_number>", methods=["POST"])
 def ready_confirmation(token_number):
-
     customer = get_logged_in_customer()
 
     if not customer:
@@ -1041,9 +981,7 @@ def ready_confirmation(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1061,9 +999,7 @@ def ready_confirmation(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1089,7 +1025,6 @@ def ready_confirmation(token_number):
     ):
         token.status = "REMOVED"
         token.ready_deadline = None
-
         db.session.commit()
 
         return jsonify({
@@ -1099,7 +1034,12 @@ def ready_confirmation(token_number):
             )
         }), 400
 
+    # Customer has arrived and confirmed readiness.
+    # Actual service timing starts from this moment.
+    now = datetime.now()
+
     token.status = "READY"
+    token.service_started_at = now
     token.ready_deadline = None
 
     db.session.commit()
@@ -1107,7 +1047,8 @@ def ready_confirmation(token_number):
     return jsonify({
         "message": "You are marked as ready!",
         "token_number": token.token_number,
-        "status": token.status
+        "status": token.status,
+        "service_started_at": now.isoformat()
     }), 200
 
 
@@ -1115,24 +1056,16 @@ def ready_confirmation(token_number):
 # STAFF COMPLETE TOKEN - SERVICE SPECIFIC
 # =========================================
 
-@token_bp.route(
-    "/complete/<token_number>",
-    methods=["POST"]
-)
+@token_bp.route("/complete/<token_number>", methods=["POST"])
 def response_completed(token_number):
-
     staff = get_logged_in_staff()
 
     if not staff:
-        return jsonify({
-            "error": "Please log in as staff."
-        }), 401
+        return jsonify({"error": "Please log in as staff."}), 401
 
     if not staff_has_institution(staff):
         return jsonify({
-            "error": (
-                "Your staff account has no registered institution."
-            )
+            "error": "Your staff account has no registered institution."
         }), 400
 
     assigned_services = get_staff_services(staff)
@@ -1142,14 +1075,12 @@ def response_completed(token_number):
             "error": "No services are assigned to your account."
         }), 400
 
-    selected_service, error = (
-        get_selected_staff_service(assigned_services)
+    selected_service, error = get_selected_staff_service(
+        assigned_services
     )
 
     if error:
-        return jsonify({
-            "error": error
-        }), 403
+        return jsonify({"error": error}), 403
 
     result, error = complete_token(
         token_number,
@@ -1166,9 +1097,7 @@ def response_completed(token_number):
             else 400
         )
 
-        return jsonify({
-            "error": error
-        }), status_code
+        return jsonify({"error": error}), status_code
 
     return jsonify({
         "message": "Service completed successfully",
@@ -1179,15 +1108,10 @@ def response_completed(token_number):
 
 # =========================================
 # CUSTOMER NOTIFICATION
-# CUSTOMER OWNERSHIP PROTECTED
 # =========================================
 
-@token_bp.route(
-    "/notification/<token_number>",
-    methods=["GET"]
-)
+@token_bp.route("/notification/<token_number>", methods=["GET"])
 def notification(token_number):
-
     customer = get_logged_in_customer()
 
     if not customer:
@@ -1200,9 +1124,7 @@ def notification(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1220,9 +1142,7 @@ def notification(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1231,53 +1151,39 @@ def notification(token_number):
 
     if token.status == "PENDING_VERIFICATION":
         message = (
-            f"Your emergency request for token "
-            f"{token.token_number} is waiting for "
-            "hospital staff verification."
+            f"Your emergency request for token {token.token_number} "
+            "is waiting for hospital staff verification."
         )
-
     elif token.status == "SERVING":
         message = (
-            f"Your token {token.token_number} "
-            "is now being served."
+            f"Your token {token.token_number} is now being served."
         )
-
     elif token.status == "READY":
         message = (
-            f"Your token {token.token_number} "
-            "is ready. Please proceed."
+            f"Your token {token.token_number} is ready. Please proceed."
         )
-
     elif token.status == "COMPLETED":
         message = (
-            f"Your token {token.token_number} "
-            "service is completed."
+            f"Your token {token.token_number} service is completed."
         )
-
     elif token.status == "REMOVED":
         message = (
             f"Your token {token.token_number} was removed "
             "because the response time expired."
         )
-
     elif token.verification_status == "APPROVED":
         message = (
-            f"Emergency priority approved for token "
-            f"{token.token_number}. Your token has priority "
-            "in the hospital queue."
+            f"Emergency priority approved for token {token.token_number}. "
+            "Your token has priority in the hospital queue."
         )
-
     elif token.verification_status == "REJECTED":
         message = (
-            f"Your emergency request for token "
-            f"{token.token_number} was rejected. "
-            "Your token remains active in the normal queue."
+            f"Your emergency request for token {token.token_number} "
+            "was rejected. Your token remains active in the normal queue."
         )
-
     else:
         message = (
-            f"Your token {token.token_number} "
-            "is waiting in the queue."
+            f"Your token {token.token_number} is waiting in the queue."
         )
 
     return jsonify({
@@ -1292,15 +1198,10 @@ def notification(token_number):
 
 # =========================================
 # TRAVEL ETA
-# CUSTOMER OWNERSHIP PROTECTED
 # =========================================
 
-@token_bp.route(
-    "/eta/<token_number>",
-    methods=["POST"]
-)
+@token_bp.route("/eta/<token_number>", methods=["POST"])
 def eta(token_number):
-
     customer = get_logged_in_customer()
 
     if not customer:
@@ -1311,9 +1212,7 @@ def eta(token_number):
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({
-            "error": "Invalid location data."
-        }), 400
+        return jsonify({"error": "Invalid location data."}), 400
 
     user_latitude = data.get("latitude")
     user_longitude = data.get("longitude")
@@ -1334,9 +1233,7 @@ def eta(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1346,18 +1243,11 @@ def eta(token_number):
     user = token.user
 
     if not user:
-        return jsonify({
-            "error": "User not found"
-        }), 404
+        return jsonify({"error": "User not found"}), 404
 
-    if (
-        user.latitude is None
-        or user.longitude is None
-    ):
+    if user.latitude is None or user.longitude is None:
         return jsonify({
-            "error": (
-                "User location is not available"
-            )
+            "error": "User location is not available"
         }), 400
 
     distance = calculate_distance(
@@ -1378,15 +1268,10 @@ def eta(token_number):
 
 # =========================================
 # GET INDIVIDUAL TOKEN
-# CUSTOMER OWNERSHIP PROTECTED
 # =========================================
 
-@token_bp.route(
-    "/token/<token_number>",
-    methods=["GET"]
-)
+@token_bp.route("/token/<token_number>", methods=["GET"])
 def get_token(token_number):
-
     customer = get_logged_in_customer()
 
     if not customer:
@@ -1399,9 +1284,7 @@ def get_token(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1419,9 +1302,7 @@ def get_token(token_number):
     ).first()
 
     if not token:
-        return jsonify({
-            "error": "Token not found"
-        }), 404
+        return jsonify({"error": "Token not found"}), 404
 
     if not customer_can_access_token(customer, token):
         return jsonify({
@@ -1432,7 +1313,6 @@ def get_token(token_number):
     estimated_wait = 0
 
     if token.status == "WAITING":
-
         waiting_tokens = get_queue(
             token.institution_name,
             token.industry,
@@ -1440,22 +1320,14 @@ def get_token(token_number):
         )
 
         for item in waiting_tokens:
-
             if item["token_number"] == token_number:
                 position = item["position"]
-
-                estimated_wait = (
-                    item["estimated_wait_minutes"]
-                )
-
+                estimated_wait = item["estimated_wait_minutes"]
                 break
 
     remaining_seconds = 0
 
-    if (
-        token.status == "SERVING"
-        and token.ready_deadline
-    ):
+    if token.status == "SERVING" and token.ready_deadline:
         remaining_seconds = max(
             0,
             math.ceil(
@@ -1475,4 +1347,110 @@ def get_token(token_number):
         "position": position,
         "estimated_wait_minutes": estimated_wait,
         "ready_seconds_remaining": remaining_seconds
+    }), 200
+
+
+# =========================================
+# GET CURRENT CUSTOMER TOKEN
+# RESTORE TOKEN AFTER LOGIN / PAGE REFRESH
+# =========================================
+
+@token_bp.route("/my-token", methods=["GET"])
+def get_my_token():
+    customer = get_logged_in_customer()
+
+    if not customer:
+        return jsonify({
+            "error": "Please log in to view your token."
+        }), 401
+
+    active_statuses = [
+        "WAITING",
+        "PENDING_VERIFICATION",
+        "SERVING",
+        "READY"
+    ]
+
+    token = Token.query.filter(
+        Token.user_id == customer.id,
+        Token.status.in_(active_statuses)
+    ).order_by(
+        Token.created_at.desc()
+    ).first()
+
+    if not token:
+        token = Token.query.filter_by(
+            user_id=customer.id
+        ).order_by(
+            Token.created_at.desc()
+        ).first()
+
+    if not token:
+        return jsonify({
+            "token": None,
+            "message": "No token has been booked yet."
+        }), 200
+
+    remove_expired_tokens(
+        token.institution_name,
+        token.industry,
+        service=token.service
+    )
+
+    token = db.session.get(Token, token.id)
+
+    if not token or token.user_id != customer.id:
+        return jsonify({
+            "token": None,
+            "message": "No active token found."
+        }), 200
+
+    position = None
+    estimated_wait = 0
+
+    if token.status == "WAITING":
+        waiting_tokens = get_queue(
+            token.institution_name,
+            token.industry,
+            service=token.service
+        )
+
+        for item in waiting_tokens:
+            if item["token_number"] == token.token_number:
+                position = item["position"]
+                estimated_wait = item["estimated_wait_minutes"]
+                break
+
+    remaining_seconds = 0
+
+    if token.status == "SERVING" and token.ready_deadline:
+        remaining_seconds = max(
+            0,
+            math.ceil(
+                (
+                    token.ready_deadline - datetime.now()
+                ).total_seconds()
+            )
+        )
+
+    token_data = {
+        "token_number": token.token_number,
+        "service": token.service,
+        "category": token.category,
+        "industry": token.industry,
+        "institution_name": token.institution_name,
+        "location": token.institution_name,
+        "visit_date": token.visit_date,
+        "starting_address": token.starting_address,
+        "status": token.status,
+        "emergency": token.emergency,
+        "emergency_requested": token.emergency_requested,
+        "verification_status": token.verification_status,
+        "position": position,
+        "estimated_wait_minutes": estimated_wait,
+        "ready_seconds_remaining": remaining_seconds
+    }
+
+    return jsonify({
+        "token": token_data
     }), 200

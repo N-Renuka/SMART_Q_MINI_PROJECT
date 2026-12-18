@@ -33,6 +33,11 @@ def migrate_token_table():
                 ALTER TABLE token
                 ADD COLUMN verification_status VARCHAR(30)
                 NOT NULL DEFAULT 'NOT_REQUIRED'
+            """,
+
+            "service_started_at": """
+                ALTER TABLE token
+                ADD COLUMN service_started_at DATETIME
             """
         }
 

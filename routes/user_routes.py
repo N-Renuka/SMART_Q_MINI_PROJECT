@@ -1,17 +1,20 @@
 
 import re
 import math
+import secrets
+import hashlib
+
+from datetime import datetime, timedelta
 
 from flask import (
     Blueprint,
     request,
     jsonify,
-    session,
     current_app
 )
 
 from database import db
-from models import User
+from models import User, CustomerAuthToken
 
 from werkzeug.security import (
     generate_password_hash,
@@ -20,6 +23,72 @@ from werkzeug.security import (
 
 
 user_bp = Blueprint("user", __name__)
+
+# Customer authentication token lifetime: 8 hours
+CUSTOMER_TOKEN_LIFETIME = timedelta(hours=8)
+
+
+# =========================================
+# AUTHENTICATION HELPERS
+# =========================================
+
+def get_bearer_token():
+
+    authorization = request.headers.get("Authorization", "")
+
+    if not authorization.startswith("Bearer "):
+        return None
+
+    token = authorization[7:].strip()
+
+    if not token:
+        return None
+
+    return token
+
+
+def hash_auth_token(token):
+
+    return hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+
+
+def get_authenticated_customer():
+
+    raw_token = get_bearer_token()
+
+    if not raw_token:
+        return None
+
+    token_hash = hash_auth_token(raw_token)
+
+    auth_record = CustomerAuthToken.query.filter_by(
+        token_hash=token_hash,
+        revoked_at=None
+    ).first()
+
+    if not auth_record:
+        return None
+
+    if auth_record.expires_at <= datetime.now():
+
+        auth_record.revoked_at = datetime.now()
+        db.session.commit()
+
+        return None
+
+    customer = db.session.get(
+        User,
+        auth_record.user_id
+    )
+
+    if not customer:
+        auth_record.revoked_at = datetime.now()
+        db.session.commit()
+        return None
+
+    return customer
 
 
 # =========================================
@@ -41,7 +110,6 @@ def validate_phone(phone):
     if not isinstance(phone, str):
         return False
 
-    # Indian mobile number: 10 digits starting from 6-9
     return bool(re.fullmatch(r"[6-9][0-9]{9}", phone))
 
 
@@ -53,19 +121,19 @@ def validate_coordinates(latitude, longitude):
             latitude = float(latitude)
 
             if not math.isfinite(latitude):
-                return False
+                return False, None, None
 
             if not -90 <= latitude <= 90:
-                return False
+                return False, None, None
 
         if longitude is not None:
             longitude = float(longitude)
 
             if not math.isfinite(longitude):
-                return False
+                return False, None, None
 
             if not -180 <= longitude <= 180:
-                return False
+                return False, None, None
 
         return True, latitude, longitude
 
@@ -97,7 +165,6 @@ def register_user():
     latitude = data.get("latitude")
     longitude = data.get("longitude")
 
-    # Required fields and data types
     if not all(isinstance(value, str) for value in [
         name, email, phone, password
     ]):
@@ -114,7 +181,6 @@ def register_user():
             "error": "All required fields must be filled."
         }), 400
 
-    # Name validation
     if len(name) > 100:
         return jsonify({
             "error": "Name must not exceed 100 characters."
@@ -125,19 +191,16 @@ def register_user():
             "error": "Name contains invalid characters."
         }), 400
 
-    # Email validation
     if not validate_email(email):
         return jsonify({
             "error": "Please enter a valid email address."
         }), 400
 
-    # Phone validation
     if not validate_phone(phone):
         return jsonify({
             "error": "Enter a valid 10-digit Indian mobile number."
         }), 400
 
-    # Password validation
     if len(password) < 8:
         return jsonify({
             "error": "Password must contain at least 8 characters."
@@ -148,7 +211,6 @@ def register_user():
             "error": "Password must not exceed 128 characters."
         }), 400
 
-    # Address validation
     if address is not None:
 
         if not isinstance(address, str) or len(address) > 250:
@@ -158,7 +220,6 @@ def register_user():
 
         address = address.strip()
 
-    # Location validation
     valid_location, latitude, longitude = validate_coordinates(
         latitude,
         longitude
@@ -169,7 +230,6 @@ def register_user():
             "error": "Invalid location coordinates."
         }), 400
 
-    # Duplicate email validation
     existing_user = User.query.filter_by(
         email=email
     ).first()
@@ -179,7 +239,6 @@ def register_user():
             "error": "This email is already registered. Please login."
         }), 409
 
-    # Create user
     user = User(
         name=name,
         email=email,
@@ -248,7 +307,6 @@ def login_user():
             "error": "Email and password are required."
         }), 400
 
-    # Validate login input lengths
     if len(email) > 254 or len(password) > 128:
         return jsonify({
             "error": "Invalid email or password."
@@ -270,26 +328,50 @@ def login_user():
             "error": "Invalid email or password."
         }), 401
 
-    # Clear any previous session
-    session.clear()
+    # Generate a unique token for this login
+    raw_token = secrets.token_urlsafe(32)
 
-    # Create customer session
-    session["customer_logged_in"] = True
-    session["customer_user_id"] = user.id
+    token_hash = hash_auth_token(raw_token)
 
-    # Apply configured permanent session lifetime
-    session.permanent = True
+    auth_record = CustomerAuthToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=datetime.now() + CUSTOMER_TOKEN_LIFETIME
+    )
 
-    return jsonify({
+    try:
 
-        "message": "Login successful",
+        db.session.add(auth_record)
+        db.session.commit()
 
-        "user_id": user.id,
-        "name": user.name,
-        "email": user.email,
-        "phone": user.phone
+        return jsonify({
 
-    }), 200
+            "message": "Login successful",
+
+            "access_token": raw_token,
+            "token_type": "Bearer",
+            "expires_in": int(
+                CUSTOMER_TOKEN_LIFETIME.total_seconds()
+            ),
+
+            "user_id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "phone": user.phone
+
+        }), 200
+
+    except Exception:
+
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Customer login token creation failed"
+        )
+
+        return jsonify({
+            "error": "Unable to complete login."
+        }), 500
 
 
 # =========================================
@@ -299,12 +381,45 @@ def login_user():
 @user_bp.route("/logout", methods=["POST"])
 def logout_user():
 
-    # Clear the complete session
-    session.clear()
+    raw_token = get_bearer_token()
 
-    return jsonify({
-        "message": "Customer logged out successfully."
-    }), 200
+    if not raw_token:
+        return jsonify({
+            "error": "Authentication token is required."
+        }), 401
+
+    token_hash = hash_auth_token(raw_token)
+
+    auth_record = CustomerAuthToken.query.filter_by(
+        token_hash=token_hash,
+        revoked_at=None
+    ).first()
+
+    if not auth_record:
+        return jsonify({
+            "error": "Invalid or already logged out."
+        }), 401
+
+    try:
+
+        auth_record.revoked_at = datetime.now()
+        db.session.commit()
+
+        return jsonify({
+            "message": "Customer logged out successfully."
+        }), 200
+
+    except Exception:
+
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Customer logout failed"
+        )
+
+        return jsonify({
+            "error": "Unable to logout."
+        }), 500
 
 
 # =========================================
@@ -314,24 +429,13 @@ def logout_user():
 @user_bp.route("/session", methods=["GET"])
 def check_customer_session():
 
-    if not session.get("customer_logged_in"):
+    user = get_authenticated_customer()
+
+    if not user:
 
         return jsonify({
             "logged_in": False,
             "message": "Customer is not logged in."
-        }), 401
-
-    user_id = session.get("customer_user_id")
-
-    user = db.session.get(User, user_id)
-
-    if not user:
-
-        session.clear()
-
-        return jsonify({
-            "logged_in": False,
-            "message": "Customer account not found."
         }), 401
 
     return jsonify({
@@ -340,6 +444,7 @@ def check_customer_session():
 
         "user_id": user.id,
         "name": user.name,
-        "email": user.email
+        "email": user.email,
+        "phone": user.phone
 
     }), 200

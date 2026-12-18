@@ -26,7 +26,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const bookingForm = document.getElementById("bookingForm");
     const bookingMessage = document.getElementById("bookingMessage");
 
+    const visitDate = document.getElementById("visitDate");
+
+    const locationInput = document.getElementById("location");
+    const startingAddressInput = document.getElementById("startingAddress");
+
+    const destinationInput = document.getElementById("destination");
+    const departureInput = document.getElementById("departureTime");
+    const returnInput = document.getElementById("returnTime");
+    const reasonInput = document.getElementById("outpassReason");
+
     if (!bookingForm) return;
+
 
     // =========================
     // SERVICE DATA
@@ -35,30 +46,36 @@ document.addEventListener("DOMContentLoaded", function () {
     const serviceData = {
 
         Bank: {
+
             "Deposits": [
                 "Cash Deposit",
                 "Cheque Deposit",
                 "Fixed Deposit"
             ],
+
             "Withdrawals": [
                 "Cash Withdrawal",
                 "Cheque Withdrawal"
             ],
+
             "Account Services": [
                 "New Account Opening",
                 "Account Details Update",
                 "Account Closure"
             ],
+
             "Card Services": [
                 "Debit Card",
                 "Credit Card",
                 "Card Replacement"
             ],
+
             "Loan Services": [
                 "Personal Loan",
                 "Education Loan",
                 "Home Loan"
             ],
+
             "Other Services": [
                 "Passbook Update",
                 "Bank Statement",
@@ -66,7 +83,9 @@ document.addEventListener("DOMContentLoaded", function () {
             ]
         },
 
+
         Hospital: {
+
             "Fever & Infection Blood Tests": [
                 "Complete Blood Count (CBC)",
                 "Typhoid Test - Widal",
@@ -99,11 +118,14 @@ document.addEventListener("DOMContentLoaded", function () {
             ]
         },
 
+
         Government: {
+
             "Identity Documents": [
                 "Aadhaar Update",
                 "PAN Card Services"
             ],
+
             "Certificates": [
                 "Income Certificate",
                 "Caste Certificate",
@@ -111,39 +133,48 @@ document.addEventListener("DOMContentLoaded", function () {
                 "Birth Certificate",
                 "Death Certificate"
             ],
+
             "Revenue Services": [
                 "Land Records",
                 "Property Services"
             ],
+
             "Transport Services": [
                 "Driving Licence",
                 "Vehicle Registration"
             ],
+
             "Other Services": [
                 "Application Submission",
                 "Document Verification"
             ]
         },
 
+
         Outpass: {
+
             "Holiday Outpass": [
                 "Weekend Holiday",
                 "Semester Break",
                 "Festival Holiday"
             ],
+
             "Personal Outpass": [
                 "Personal Work",
                 "Shopping",
                 "Bank Work"
             ],
+
             "Medical Outpass": [
                 "Hospital Visit",
                 "Medical Emergency"
             ],
+
             "Family Outpass": [
                 "Family Function",
                 "Family Emergency"
             ],
+
             "Other Outpass": [
                 "Other Approved Work"
             ]
@@ -152,10 +183,35 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // =========================
-    // DATE VALIDATION
+    // HELPER FUNCTIONS
     // =========================
 
-    const visitDate = document.getElementById("visitDate");
+    function showMessage(message) {
+
+        if (bookingMessage) {
+            bookingMessage.textContent = message;
+        } else {
+            alert(message);
+        }
+    }
+
+
+    function resetSubmitButton() {
+
+        const submitButton = bookingForm.querySelector(
+            'button[type="submit"]'
+        );
+
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Book Token";
+        }
+    }
+
+
+    // =========================
+    // DATE VALIDATION
+    // =========================
 
     if (visitDate) {
 
@@ -175,7 +231,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function updateEmergencyVisibility() {
 
-        const isHospital = industry.value === "Hospital";
+        const isHospital = industry && industry.value === "Hospital";
 
         const isEmergency =
             isHospital &&
@@ -191,6 +247,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (certificateInput) {
+
             certificateInput.required = Boolean(isEmergency);
 
             if (!isEmergency) {
@@ -202,6 +259,7 @@ document.addEventListener("DOMContentLoaded", function () {
             emergencyCheckbox.checked = false;
         }
     }
+
 
     if (emergencyCheckbox) {
 
@@ -219,17 +277,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
         industry.addEventListener("change", function () {
 
-            category.innerHTML = '<option value="">Select category</option>';
-            specificService.innerHTML = '<option value="">Select service</option>';
+            if (category) {
+                category.innerHTML =
+                    '<option value="">Select category</option>';
+            }
 
-            serviceSection.hidden = true;
-            detailsSection.hidden = true;
+            if (specificService) {
+                specificService.innerHTML =
+                    '<option value="">Select service</option>';
+            }
+
+            if (categorySection) categorySection.hidden = true;
+            if (serviceSection) serviceSection.hidden = true;
+            if (detailsSection) detailsSection.hidden = true;
 
             const selectedIndustry = industry.value;
 
             if (!selectedIndustry) {
 
-                categorySection.hidden = true;
+                if (outpassSection) outpassSection.hidden = true;
+                if (addressSection) addressSection.hidden = false;
+
                 updateEmergencyVisibility();
                 return;
             }
@@ -245,22 +313,44 @@ document.addEventListener("DOMContentLoaded", function () {
                 option.value = name;
                 option.textContent = name;
 
-                category.appendChild(option);
+                if (category) {
+                    category.appendChild(option);
+                }
             });
 
-            categorySection.hidden = false;
+            if (categorySection) {
+                categorySection.hidden = false;
+            }
 
             const isOutpass = selectedIndustry === "Outpass";
 
-            outpassSection.hidden = !isOutpass;
-            addressSection.hidden = isOutpass;
+            if (outpassSection) {
+                outpassSection.hidden = !isOutpass;
+            }
 
-            document.getElementById("startingAddress").required = !isOutpass;
+            if (addressSection) {
+                addressSection.hidden = isOutpass;
+            }
 
-            document.getElementById("destination").required = isOutpass;
-            document.getElementById("departureTime").required = isOutpass;
-            document.getElementById("returnTime").required = isOutpass;
-            document.getElementById("outpassReason").required = isOutpass;
+            if (startingAddressInput) {
+                startingAddressInput.required = !isOutpass;
+            }
+
+            if (destinationInput) {
+                destinationInput.required = isOutpass;
+            }
+
+            if (departureInput) {
+                departureInput.required = isOutpass;
+            }
+
+            if (returnInput) {
+                returnInput.required = isOutpass;
+            }
+
+            if (reasonInput) {
+                reasonInput.required = isOutpass;
+            }
 
             updateEmergencyVisibility();
         });
@@ -275,18 +365,28 @@ document.addEventListener("DOMContentLoaded", function () {
 
         category.addEventListener("change", function () {
 
-            specificService.innerHTML = '<option value="">Select service</option>';
+            if (specificService) {
+                specificService.innerHTML =
+                    '<option value="">Select service</option>';
+            }
 
-            detailsSection.hidden = true;
+            if (detailsSection) {
+                detailsSection.hidden = true;
+            }
 
             if (!category.value) {
 
-                serviceSection.hidden = true;
+                if (serviceSection) {
+                    serviceSection.hidden = true;
+                }
+
                 return;
             }
 
             const services =
-                serviceData[industry.value][category.value];
+                serviceData[industry.value]?.[category.value];
+
+            if (!services) return;
 
             services.forEach(function (service) {
 
@@ -295,10 +395,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 option.value = service;
                 option.textContent = service;
 
-                specificService.appendChild(option);
+                if (specificService) {
+                    specificService.appendChild(option);
+                }
             });
 
-            serviceSection.hidden = false;
+            if (serviceSection) {
+                serviceSection.hidden = false;
+            }
         });
     }
 
@@ -311,7 +415,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         specificService.addEventListener("change", function () {
 
-            detailsSection.hidden = !specificService.value;
+            if (detailsSection) {
+                detailsSection.hidden = !specificService.value;
+            }
         });
     }
 
@@ -328,20 +434,13 @@ document.addEventListener("DOMContentLoaded", function () {
             'button[type="submit"]'
         );
 
-        function resetSubmitButton() {
-
-            if (submitButton) {
-                submitButton.disabled = false;
-                submitButton.textContent = "Book Token";
-            }
-        }
-
         if (submitButton) {
             submitButton.disabled = true;
             submitButton.textContent = "Booking...";
         }
 
-        bookingMessage.textContent = "";
+        showMessage("");
+
 
         // =========================
         // LOGIN VERIFICATION
@@ -362,10 +461,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const userId = currentUser?.user_id || currentUser?.id;
 
-        if (!currentUser || !userId) {
+        const authToken = sessionStorage.getItem("smartqAuthToken");
 
-            bookingMessage.textContent =
-                "Please login before booking your token.";
+        if (!currentUser || !userId || !authToken) {
+
+            showMessage("Please login before booking your token.");
 
             resetSubmitButton();
 
@@ -381,20 +481,21 @@ document.addEventListener("DOMContentLoaded", function () {
         // GET FORM VALUES
         // =========================
 
-        const selectedIndustry = industry.value;
-        const selectedCategory = category.value;
-        const service = specificService.value;
+        const selectedIndustry = industry?.value || "";
+        const selectedCategory = category?.value || "";
+        const service = specificService?.value || "";
 
         const location =
-            document.getElementById("location").value.trim();
+            locationInput?.value.trim() || "";
 
-        const visitDateValue = visitDate.value;
+        const visitDateValue =
+            visitDate?.value || "";
 
         const isOutpass = selectedIndustry === "Outpass";
         const isHospital = selectedIndustry === "Hospital";
 
         const startingAddress =
-            document.getElementById("startingAddress").value.trim();
+            startingAddressInput?.value.trim() || "";
 
         const emergency =
             isHospital &&
@@ -402,14 +503,56 @@ document.addEventListener("DOMContentLoaded", function () {
             emergencyCheckbox.checked;
 
 
+         // =========================
+        // BANK BOOKING RESTRICTION
+       // =========================
+function checkBankAvailability() {
+
+    if (industry.value !== "Bank") {
+        return true;
+    }
+
+    const now = new Date();
+
+    // Bank booking closes after 4:00 PM
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    if (currentMinutes >= 16 * 60) {
+        showMessage(
+            "Bank token booking is closed. Booking is available only until 4:00 PM."
+        );
+        return false;
+    }
+
+    // Add bank holidays in YYYY-MM-DD format.
+    const bankHolidays = [
+        // Example: "2026-12-25"
+    ];
+
+    const today = new Date();
+    const localToday = new Date(
+        today.getTime() - today.getTimezoneOffset() * 60000
+    ).toISOString().split("T")[0];
+
+    if (bankHolidays.includes(localToday)) {
+        showMessage(
+            "Bank token booking is unavailable today due to a bank holiday."
+        );
+        return false;
+    }
+
+    return true;
+}   
+
         // =========================
         // VALIDATE SELECTION
         // =========================
 
         if (!selectedIndustry || !selectedCategory || !service) {
 
-            bookingMessage.textContent =
-                "Please select industry, category and service.";
+            showMessage(
+                "Please select industry, category and service."
+            );
 
             resetSubmitButton();
             return;
@@ -417,8 +560,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (!location || !visitDateValue) {
 
-            bookingMessage.textContent =
-                "Please enter location and visit date.";
+            showMessage(
+                "Please enter location and visit date."
+            );
 
             resetSubmitButton();
             return;
@@ -426,8 +570,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (!isOutpass && !startingAddress) {
 
-            bookingMessage.textContent =
-                "Please enter your starting address.";
+            showMessage(
+                "Please enter your starting address."
+            );
 
             resetSubmitButton();
             return;
@@ -442,8 +587,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!certificateInput || !certificateInput.files.length) {
 
-                bookingMessage.textContent =
-                    "Please upload your medical certificate for emergency verification.";
+                showMessage(
+                    "Please upload your medical certificate for emergency verification."
+                );
 
                 resetSubmitButton();
                 return;
@@ -465,8 +611,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!allowedExtensions.includes(extension)) {
 
-                bookingMessage.textContent =
-                    "Only PDF, JPG, JPEG and PNG certificates are allowed.";
+                showMessage(
+                    "Only PDF, JPG, JPEG and PNG certificates are allowed."
+                );
 
                 resetSubmitButton();
                 return;
@@ -474,8 +621,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (certificate.size > 5 * 1024 * 1024) {
 
-                bookingMessage.textContent =
-                    "Medical certificate must not exceed 5 MB.";
+                showMessage(
+                    "Medical certificate must not exceed 5 MB."
+                );
 
                 resetSubmitButton();
                 return;
@@ -483,8 +631,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (certificate.size === 0) {
 
-                bookingMessage.textContent =
-                    "The selected certificate is empty.";
+                showMessage(
+                    "The selected certificate is empty."
+                );
 
                 resetSubmitButton();
                 return;
@@ -500,35 +649,40 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (isOutpass) {
 
-            const departure =
-                document.getElementById("departureTime").value;
+            const departure = departureInput?.value || "";
+            const returnTime = returnInput?.value || "";
 
-            const returnTime =
-                document.getElementById("returnTime").value;
+            if (!departure || !returnTime) {
 
-            if (
-                !departure ||
-                !returnTime ||
-                returnTime <= departure
-            ) {
+                showMessage(
+                    "Please enter departure and return date/time."
+                );
 
-                bookingMessage.textContent =
-                    "Return date and time must be after departure.";
+                resetSubmitButton();
+                return;
+            }
+
+            if (returnTime <= departure) {
+
+                showMessage(
+                    "Return date and time must be after departure."
+                );
 
                 resetSubmitButton();
                 return;
             }
 
             const destination =
-                document.getElementById("destination").value.trim();
+                destinationInput?.value.trim() || "";
 
             const reason =
-                document.getElementById("outpassReason").value.trim();
+                reasonInput?.value.trim() || "";
 
             if (!destination || !reason) {
 
-                bookingMessage.textContent =
-                    "Please complete all outpass details.";
+                showMessage(
+                    "Please complete all outpass details."
+                );
 
                 resetSubmitButton();
                 return;
@@ -559,6 +713,7 @@ document.addEventListener("DOMContentLoaded", function () {
             location: location,
 
             visit_date: visitDateValue,
+
             starting_address: startingAddress,
 
             emergency: emergency,
@@ -594,8 +749,9 @@ document.addEventListener("DOMContentLoaded", function () {
         // SEND TO FLASK BACKEND
         // =========================
 
-        bookingMessage.textContent =
-            "Connecting to SMART Q and booking your token...";
+        showMessage(
+            "Connecting to SMART Q and booking your token..."
+        );
 
         try {
 
@@ -604,8 +760,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 {
                     method: "POST",
 
-                    // Do not manually set Content-Type.
-                    // Browser automatically adds the multipart boundary.
+                    headers: {
+                        "Authorization": `Bearer ${authToken}`
+                    },
+
+                    // Browser automatically sets multipart Content-Type.
 
                     body: formData
                 }
@@ -615,8 +774,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!response.ok) {
 
-                bookingMessage.textContent =
-                    data.error || "Token booking failed.";
+                showMessage(
+                    data.error ||
+                    data.message ||
+                    "Token booking failed."
+                );
 
                 resetSubmitButton();
                 return;
@@ -645,6 +807,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 emergency: data.emergency,
                 emergency_requested: data.emergency_requested,
+
                 verification_status: data.verification_status,
 
                 status: data.status,
@@ -654,9 +817,9 @@ document.addEventListener("DOMContentLoaded", function () {
             };
 
             sessionStorage.setItem(
-    "smartqToken",
-    JSON.stringify(token)
-);
+                "smartqToken",
+                JSON.stringify(token)
+            );
 
 
             // =========================
@@ -665,18 +828,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (data.verification_status === "PENDING") {
 
-                bookingMessage.textContent =
-                    `Token ${data.token_number} booked. Your medical certificate is awaiting hospital verification.`;
+                showMessage(
+                    `Token ${data.token_number} booked. Your medical certificate is awaiting hospital verification.`
+                );
 
             } else {
 
-                bookingMessage.textContent =
-                    `Token ${data.token_number} booked successfully!`;
+                showMessage(
+                    `Token ${data.token_number} booked successfully!`
+                );
             }
 
 
             // =========================
-            // REDIRECT
+            // REDIRECT TO DASHBOARD
             // =========================
 
             setTimeout(function () {
@@ -685,12 +850,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
             }, 1500);
 
+
         } catch (error) {
 
             console.error("Booking error:", error);
 
-            bookingMessage.textContent =
-                "Cannot connect to SMART Q backend. Please check whether Flask is running.";
+            showMessage(
+                "Cannot connect to SMART Q backend. Please check whether Flask is running."
+            );
 
             resetSubmitButton();
         }
@@ -698,7 +865,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 
-    // Initialize emergency visibility.
+    // =========================
+    // INITIALIZE PAGE
+    // =========================
+
     updateEmergencyVisibility();
 
 });

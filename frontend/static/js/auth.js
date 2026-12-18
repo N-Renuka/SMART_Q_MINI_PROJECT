@@ -40,23 +40,28 @@ document.addEventListener("DOMContentLoaded", function () {
                     throw new Error(data.error || "Login failed.");
                 }
 
-                // Support both backend ID field names.
-
                 const userId = data.user_id || data.id;
 
                 if (!userId) {
-                    throw new Error(
-                        "User ID was not received from the server."
-                    );
+                    throw new Error("User ID was not received from the server.");
+                }
+
+                if (!data.access_token) {
+                    throw new Error("Authentication token was not received.");
                 }
 
                 // Clear previous customer data in this tab.
-
                 sessionStorage.removeItem("smartqCurrentUser");
+                sessionStorage.removeItem("smartqAuthToken");
                 sessionStorage.removeItem("smartqToken");
 
-                // Save the logged-in customer in this tab only.
+                // Store authentication token.
+                sessionStorage.setItem(
+                    "smartqAuthToken",
+                    data.access_token
+                );
 
+                // Store customer information.
                 sessionStorage.setItem(
                     "smartqCurrentUser",
                     JSON.stringify({
@@ -70,7 +75,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 message.textContent = "Login successful!";
 
-                window.location.href = "/booking";
+                // Redirect to customer dashboard.
+                window.location.href = "/dashboard";
 
             } catch (error) {
 
@@ -96,11 +102,8 @@ document.addEventListener("DOMContentLoaded", function () {
             event.preventDefault();
 
             const name = document.getElementById("name").value.trim();
-
             const email = document.getElementById("regEmail").value.trim();
-
             const phone = document.getElementById("phone").value.trim();
-
             const password = document.getElementById("regPassword").value;
 
             const message = document.getElementById("registerMessage");

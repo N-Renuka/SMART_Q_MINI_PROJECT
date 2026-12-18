@@ -30,14 +30,52 @@
         <!-- STEP 1 -->
         <h3>Step 1: Select Industry</h3>
 
-        <label for="industry">Choose industry</label>
-        <select id="industry" required>
-            <option value="">Select industry</option>
-            <option value="Bank">Bank</option>
-            <option value="Hospital">Hospital</option>
-            <option value="Government">Government Services</option>
-            <option value="Outpass">College / University Outpass</option>
-        </select>
+        <label>Choose your industry</label>
+
+<div class="industry-grid">
+
+    <label class="industry-option">
+        <input type="radio" name="industryChoice" value="Bank" required>
+        <span class="industry-icon">🏦</span>
+        <strong>Bank</strong>
+        <small>Banking services and transactions</small>
+        <span class="select-text">Select Industry</span>
+    </label>
+
+    <label class="industry-option">
+        <input type="radio" name="industryChoice" value="Hospital" required>
+        <span class="industry-icon">🏥</span>
+        <strong>Hospital</strong>
+        <small>Healthcare and medical services</small>
+        <span class="select-text">Select Industry</span>
+    </label>
+
+    <label class="industry-option">
+        <input type="radio" name="industryChoice" value="Government" required>
+        <span class="industry-icon">🏛️</span>
+        <strong>Government Services</strong>
+        <small>Public and government services</small>
+        <span class="select-text">Select Industry</span>
+    </label>
+
+    <label class="industry-option">
+        <input type="radio" name="industryChoice" value="Outpass" required>
+        <span class="industry-icon">🎓</span>
+        <strong>College / University</strong>
+        <small>Student and outpass services</small>
+        <span class="select-text">Select Industry</span>
+    </label>
+
+</div>
+
+<!-- Keep this select because existing booking.js uses it -->
+<select id="industry" class="industry-hidden" aria-hidden="true" tabindex="-1">
+    <option value="">Select industry</option>
+    <option value="Bank">Bank</option>
+    <option value="Hospital">Hospital</option>
+    <option value="Government">Government Services</option>
+    <option value="Outpass">College / University Outpass</option>
+</select>
 
         <!-- STEP 2 -->
         <div id="categorySection" hidden>
@@ -140,5 +178,7 @@
 </main>
 
 <script src="{{ url_for('static', filename='js/booking.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/booking-wizard.js') }}"></script>
 </body>
 </html>

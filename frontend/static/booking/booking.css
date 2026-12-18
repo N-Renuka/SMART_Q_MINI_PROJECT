@@ -1,0 +1,357 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --background: #071426;
+    --surface: #10243d;
+    --surface-light: #183653;
+    --primary: #16b8e8;
+    --primary-dark: #078bbd;
+    --text: #f4f8ff;
+    --muted: #a9bfd3;
+    --border: rgba(255,255,255,0.12);
+}
+
+body {
+    min-height: 100vh;
+    font-family: Arial, Helvetica, sans-serif;
+    background: radial-gradient(circle at top right, #12385b, var(--background) 55%);
+    color: var(--text);
+}
+
+.booking-header {
+    height: 75px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5, 19, 35, 0.8);
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: 800;
+    color: white;
+    text-decoration: none;
+}
+
+.logo span {
+    color: var(--primary);
+}
+
+.header-link {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.header-link:hover {
+    color: var(--primary);
+}
+
+.booking-container {
+    width: min(1050px, 90%);
+    margin: 45px auto;
+}
+
+.page-heading {
+    text-align: center;
+    margin: 35px 0;
+}
+
+.eyebrow {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    margin-bottom: 15px;
+}
+
+.page-heading h1 {
+    font-size: clamp(27px, 5vw, 40px);
+    margin-bottom: 12px;
+}
+
+.page-heading p {
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.progress {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 35px 0 45px;
+}
+
+.progress-step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.progress-step span {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-weight: bold;
+}
+
+.progress-step.active {
+    color: var(--primary);
+}
+
+.progress-step.active span,
+.progress-step.completed span {
+    background: var(--primary);
+    color: #061525;
+    border-color: var(--primary);
+}
+
+.selection-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin: 30px 0;
+}
+
+.selection-card {
+    min-height: 150px;
+    padding: 25px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    text-align: left;
+    color: var(--text);
+    background: linear-gradient(145deg, var(--surface-light), var(--surface));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.selection-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--primary);
+    box-shadow: 0 10px 30px rgba(0, 180, 230, 0.13);
+}
+
+.selection-card.selected {
+    border: 2px solid var(--primary);
+    background: #123b59;
+}
+
+.card-icon {
+    font-size: 35px;
+}
+
+.selection-card strong {
+    font-size: 19px;
+}
+
+.selection-card small,
+.selection-card p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.form-card,
+.confirmation-card {
+    max-width: 720px;
+    margin: 25px auto;
+    padding: 30px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 9px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #091a2d;
+    color: white;
+    outline: none;
+    font-size: 15px;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: var(--primary);
+}
+
+.form-group select option {
+    background: #10243d;
+    color: white;
+}
+
+.form-group textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.form-group input[type="file"] {
+    padding: 12px;
+}
+
+.form-note {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.navigation {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    margin-top: 30px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 24px;
+    border: 0;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: #041522;
+}
+
+.btn-primary:hover {
+    background: #55d6f7;
+    transform: translateY(-2px);
+}
+
+.btn-secondary {
+    background: var(--surface-light);
+    color: white;
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    border-color: var(--primary);
+}
+
+.message {
+    color: #ff9999;
+    margin: 15px 0;
+    line-height: 1.5;
+}
+
+.confirmation-card {
+    text-align: center;
+    padding: 40px 25px;
+}
+
+.success-icon {
+    font-size: 55px;
+    margin-bottom: 18px;
+}
+
+.token-number {
+    color: var(--primary);
+    font-size: clamp(38px, 8vw, 60px);
+    font-weight: 800;
+    margin: 20px 0;
+}
+
+.confirmation-details {
+    text-align: left;
+    margin: 25px auto;
+    max-width: 480px;
+    line-height: 2;
+    color: var(--muted);
+}
+
+.confirmation-card .btn {
+    margin-top: 20px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 650px) {
+    .booking-header {
+        padding: 0 5%;
+    }
+
+    .booking-container {
+        width: 92%;
+        margin: 25px auto;
+    }
+
+    .selection-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .selection-card {
+        min-height: 125px;
+    }
+
+    .progress {
+        gap: 3px;
+    }
+
+    .progress-step {
+        font-size: 10px;
+    }
+
+    .progress-step span {
+        width: 29px;
+        height: 29px;
+    }
+
+    .form-card {
+        padding: 20px;
+    }
+
+    .navigation {
+        flex-wrap: wrap;
+    }
+
+    .navigation .btn {
+        flex: 1;
+    }
+}
