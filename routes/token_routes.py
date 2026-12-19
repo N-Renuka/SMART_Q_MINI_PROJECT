@@ -341,8 +341,10 @@ def get_active_token_data(active_token):
 # BOOK TOKEN - CUSTOMER AUTHENTICATION
 # =========================================
 
+
 @token_bp.route("/book-token", methods=["POST"])
 def book_token():
+
     customer = get_logged_in_customer()
 
     if not customer:
@@ -373,6 +375,7 @@ def book_token():
 
     authenticated_user_id = customer.id
 
+    # Customer ID validation
     if user_id not in (None, ""):
         try:
             if int(user_id) != authenticated_user_id:
@@ -391,6 +394,7 @@ def book_token():
         )
     )
 
+    # Required field validation
     if not all([
         validate_booking_text(service, 100, True),
         validate_booking_text(industry, 100, True),
@@ -398,8 +402,7 @@ def book_token():
     ]):
         return jsonify({
             "error": (
-                "Service, industry and institution name "
-                "are required."
+                "Service, industry and institution name are required."
             )
         }), 400
 
@@ -408,7 +411,9 @@ def book_token():
     institution_name = institution_name.strip()
 
     if not validate_booking_text(category, 100):
-        return jsonify({"error": "Invalid category."}), 400
+        return jsonify({
+            "error": "Invalid category."
+        }), 400
 
     if not validate_booking_text(starting_address, 250):
         return jsonify({
@@ -437,42 +442,51 @@ def book_token():
             "error": "Customer account not found."
         }), 404
 
+    # Visit date validation
     if visit_date:
         try:
-            datetime.strptime(str(visit_date), "%Y-%m-%d")
+            visit_date = str(visit_date).strip()
+            datetime.strptime(visit_date, "%Y-%m-%d")
         except (ValueError, TypeError):
             return jsonify({
                 "error": "Invalid visit date. Use YYYY-MM-DD format."
             }), 400
+
     # =====================================
-# BANK BOOKING TIME AND HOLIDAY CHECK
-# =====================================
+    # BANK BOOKING TIME AND HOLIDAY CHECK
+    # =====================================
 
-if industry.lower() == "bank":
+    if industry.lower() == "bank":
 
-    # Block Bank bookings from 4 PM onwards (India time)
-    india_time = datetime.now(ZoneInfo("Asia/Kolkata"))
+        india_time = datetime.now(
+            ZoneInfo("Asia/Kolkata")
+        )
 
-    if india_time.hour >= 16:
-        return jsonify({
-            "error": "Bank token booking is closed after 4:00 PM."
-        }), 400
+        # Block bank bookings after 4 PM
+        if india_time.hour >= 16:
+            return jsonify({
+                "error": "Bank token booking is closed after 4:00 PM."
+            }), 400
 
-    # Bank holiday dates will be configured here.
-    BANK_HOLIDAYS = {
-        # Add dates in YYYY-MM-DD format.
-        # Example: "2026-12-25"
-    }
+        # Check selected visit date.
+        # If no visit date is selected, check today's date.
+        bank_booking_date = (
+            visit_date
+            if visit_date
+            else india_time.strftime("%Y-%m-%d")
+        )
 
-    if str(visit_date) in BANK_HOLIDAYS:
-        return jsonify({
-            "error": "Bank services are unavailable on this holiday."
-        }), 400
+        if bank_booking_date in BANK_HOLIDAYS:
+            return jsonify({
+                "error": "Bank services are unavailable on this holiday."
+            }), 400
+
     # =====================================
     # OUTPASS DATE AND TIME VALIDATION
     # =====================================
 
     if industry.lower() == "outpass":
+
         if not all([
             destination,
             departure_time,
@@ -498,6 +512,10 @@ if industry.lower() == "bank":
                 )
             }), 400
 
+    # =====================================
+    # HOSPITAL EMERGENCY VALIDATION
+    # =====================================
+
     is_hospital = industry.lower() == "hospital"
 
     if not is_hospital:
@@ -509,6 +527,7 @@ if industry.lower() == "bank":
     token_status = "WAITING"
 
     if is_hospital and emergency_requested:
+
         certificate = request.files.get("medical_certificate")
 
         certificate_path, upload_error = (
@@ -516,10 +535,16 @@ if industry.lower() == "bank":
         )
 
         if upload_error:
-            return jsonify({"error": upload_error}), 400
+            return jsonify({
+                "error": upload_error
+            }), 400
 
         verification_status = "PENDING"
         token_status = "PENDING_VERIFICATION"
+
+    # =====================================
+    # GENERATE TOKEN NUMBER
+    # =====================================
 
     last_token = Token.query.order_by(
         Token.id.desc()
@@ -527,15 +552,22 @@ if industry.lower() == "bank":
 
     if last_token:
         try:
-            last_number = int(last_token.token_number[1:])
+            last_number = int(
+                last_token.token_number[1:]
+            )
         except (ValueError, IndexError, TypeError):
             last_number = last_token.id
 
         new_number = last_number + 1
+
     else:
         new_number = 1
 
     token_number = f"A{new_number:03d}"
+
+    # =====================================
+    # CREATE TOKEN
+    # =====================================
 
     new_token = Token(
         token_number=token_number,
@@ -557,7 +589,12 @@ if industry.lower() == "bank":
         status=token_status
     )
 
+    # =====================================
+    # SAVE TOKEN TO DATABASE
+    # =====================================
+
     try:
+
         db.session.add(new_token)
         db.session.commit()
 
@@ -582,9 +619,11 @@ if industry.lower() == "bank":
         }), 201
 
     except Exception:
+
         db.session.rollback()
 
         if certificate_path:
+
             saved_file = os.path.join(
                 current_app.instance_path,
                 certificate_path
@@ -593,11 +632,14 @@ if industry.lower() == "bank":
             if os.path.exists(saved_file):
                 os.remove(saved_file)
 
-        current_app.logger.exception("Token booking failed")
+        current_app.logger.exception(
+            "Token booking failed"
+        )
 
         return jsonify({
             "error": "Unable to book token. Please try again."
         }), 500
+
 
 
 # =========================================
