@@ -1,5 +1,5 @@
 
-const STAFF_API = "http://127.0.0.1:5000/api";
+const STAFF_API = "/api";
 
 let staffRefreshTimer = null;
 let emergencyRefreshTimer = null;

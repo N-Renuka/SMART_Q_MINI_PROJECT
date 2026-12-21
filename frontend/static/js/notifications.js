@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
 
             const response = await fetch(
-                `${window.SMARTQ_API_BASE_URL || "http://127.0.0.1:5000/api"}/notifications`
+                `${window.SMARTQ_API_BASE_URL || "/api"}/notifications`
             );
 
             const data = await response.json();
